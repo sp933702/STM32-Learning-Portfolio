@@ -2,7 +2,7 @@
 
 - 狀態：**進行中**
 - 階段：中斷與通訊　主題：EXTI
-- 進行次數：2 次（最近一次：2026-11-26）
+- 進行次數：3 次（最近一次：2026-11-30）
 - 程式碼：[projects/SPRINT-W02-S01](../../projects/SPRINT-W02-S01)
 
 ## 任務內容
@@ -15,8 +15,8 @@ AFIO_EXTICR 選 PB0，設定 EXTI IMR/FTSR，NVIC 設優先權並致能；ISR �
 
 ## 必學範圍
 
-- [ ] AFIO_EXTICR 選腳位；EXTI 的 IMR、RTSR、FTSR
-- [ ] PR 寫 1 清除，以及為什麼不能用讀改寫
+- [x] AFIO_EXTICR 選腳位；EXTI 的 IMR、RTSR、FTSR
+- [x] PR 寫 1 清除，以及為什麼不能用讀改寫
 - [ ] NVIC：致能、優先權分組、搶佔優先權與子優先權
 - [ ] 向量表和 handler 名稱的對應
 - [ ] ISR 該做與不該做的事
@@ -144,3 +144,97 @@ void BSP_EXTI0_Init(void)
 - line 編號 = 腳位編號：PB0 用 line 0（bit 0），port 由 AFIO 的 `EXTICR` 選
 - 按鍵上拉接 GND：按下 1→0 是下降緣 → `EXTI_FTSR`；`RTSR`、`FTSR` 都設則按下、放開各觸發一次
 - F1 的 EXTI 沒有 RCC 時脈開關，要開的是 AFIO（`RCC_APB2ENR` 的 AFIOEN）
+
+### [解法] 2026-11-30 21:44
+
+【解法】EXTI 第二步：設定 line 0 的邊緣、清 PR、開 IMR
+**順序是「選邊緣 → 清 PR → 開 IMR」；rw 暫存器讀改寫，PR 直接寫 1**
+
+- 為什麼：AFIO 只負責把 PB0 接進 line 0；什麼邊緣算事件、要不要送給 NVIC 由 EXTI 決定。沒開 IMR → 有邊緣也不會產生中斷；邊緣選錯 → 放開才觸發
+
+| 暫存器 | 欄位（bit） | 設定值 | 寫法 | 代表什麼 | 為什麼選這個值 |
+|---|---|---|---|---|---|
+| `EXTI->FTSR` | TR0（0） | `1` | `\|=` | 偵測下降緣 | 上拉按鍵，按下是 1→0 |
+| `EXTI->RTSR` | TR0（0） | `0` | `&= ~` | 不偵測上升緣 | 放開時不觸發 |
+| `EXTI->PR` | PR0（0） | 寫 `1` | `=` | 清除 line 0 pending | 清掉設定過程留下的假事件 |
+| `EXTI->IMR` | MR0（0） | `1` | `\|=` | 開放 line 0 中斷請求 | 要讓 CPU 跑 ISR |
+
+- 預期值（剛初始化、沒按鍵）：`IMR` = `0x1`、`FTSR` = `0x1`、`RTSR` = `0x0`、`PR` = `0x0`
+- 為什麼是這個順序：
+  - 切換 AFIO 來源、改觸發條件、腳位抖動都可能留下假 pending → 要在開 IMR **之前**清掉
+  - 先開 IMR 再清 PR：假 pending 已經送到 NVIC，在 NVIC 那層留下 pending；之後一開 NVIC 就跑一次 ISR，但沒人按鍵（EXTI PR 和 NVIC pending 是兩層）
+  - 這一步要在 AFIO 選完腳位之後、開 NVIC 之前
+
+```c
+EXTI->FTSR |=  EXTI_FTSR_TR0_Msk;   // 下降緣
+EXTI->RTSR &= ~EXTI_RTSR_TR0_Msk;   // 不要上升緣
+EXTI->PR    =  EXTI_PR_PR0_Msk;     // 清假 pending（rc_w1，直接寫）
+EXTI->IMR  |=  EXTI_IMR_MR0_Msk;    // 最後才開放中斷請求
+```
+
+### [筆記] 2026-11-30 21:49
+
+【筆記】EXTI_PR 是旗標不是計數器：沒人清就一直是 1，多次邊緣會合併
+**硬體只會把 PR 設 1、不會自己清；pending 期間再來幾次邊緣都還是 1**
+
+- 實驗：NVIC 還沒開、沒有 ISR，執行中按 PB0 → 暫停後看 `EXTI_PR` = `0x1`；連按好幾下仍是 `0x1`
+- SFRs 視窗不一定自動更新，暫停後要按 RD 或重新展開才是最新值
+- 清除是軟體的責任（在 ISR 裡對 PR 寫 1）
+- 每條 line 只有 1 bit → 只能表示「有沒有」，不能表示「幾次」
+- 後果：PR 還是 1 的期間又發生的邊緣會被合併 → 事件遺失；ISR 越慢、清 PR 越晚，越容易漏
+- 對照：NVIC 也有自己的一層 pending，EXTI 的 PR 只是第一層
+
+### [筆記] 2026-11-30 22:18
+
+【筆記】向量表與 handler 名稱的對應：弱符號與 Default_Handler
+**startup 用 .weak 宣告每個 handler、預設別名到 Default_Handler；你寫一個同名的全域函式，連結器就用它取代**
+
+- 呼叫 ISR 的是硬體：中斷發生時，CPU 從向量表讀出 handler 位址並跳過去
+- 向量表在 `startup_stm32f103c8tx.s`：
+
+```asm
+  .word EXTI0_IRQHandler            /* 向量表裡的一格，存函式位址 */
+  .weak EXTI0_IRQHandler            /* 弱符號：允許被別人取代 */
+  .thumb_set EXTI0_IRQHandler,Default_Handler   /* 沒人取代 → 等於 Default_Handler */
+```
+
+- 連結器規則：其他 `.o` 有同名的**全域（強）符號** → 用它；沒有 → 用別名 `Default_Handler`（無窮迴圈）
+- EXTI0 位置：IRQ 6；前 16 格是系統例外 → 第 22 格 → 22 × 4 = `0x58`
+- 向量表存的值最低位是 1（Thumb）：handler 在 `0x080001D4`，向量表裡是 `0x080001D5`
+- 名字拼錯、加 `static` 都**不會**有編譯或連結錯誤，只會悄悄落到 `Default_Handler`
+- 驗證方法：`.map` 搜尋 handler 名稱，位址和 `Default_Handler` 相同就是沒接上
+
+### [問題] 2026-11-30 22:19
+
+【問題】以為 ISR 沒被 main 呼叫，就把 EXTI0_IRQHandler 加上 static
+**ISR 是向量表（另一個檔案）用名字連結的，必須是全域函式，不能加 static**
+
+- 錯在哪：`static void EXTI0_IRQHandler(void)`
+- 現象：
+  - 編譯只有警告 `'EXTI0_IRQHandler' defined but not used`
+  - `.map` 裡它出現在 Discarded input sections（被丟掉）
+  - 向量表那一格的位址和 `Default_Handler` 一樣（`0x08000640`）→ 中斷一來就卡在無窮迴圈
+- 原因：`static` 只有本檔看得到；startup 的弱符號找不到同名全域符號，只好用 `Default_Handler`
+- 正確：`void EXTI0_IRQHandler(void)`，不加 static、也不用放進 `.h`（沒有 C 程式會呼叫它）
+- 判斷規則：只要別的檔案需要用到這個名字（包括向量表），就不能加 static
+
+### [筆記] 2026-11-30 22:20
+
+【筆記】ISR 裡清 PR 要放開頭，不要放結尾
+**PR 像門鈴指示燈：先關燈，處理期間的新事件才能再點亮；最後才關，會把處理期間的新事件一起關掉**
+
+| 放在哪 | ISR 執行中又來一次邊緣 | 結果 |
+|---|---|---|
+| 開頭 | PR 被重新設 1 → 返回後再進一次 ISR | 事件不遺失 ✅ |
+| 結尾 | 新的 PR 被一起清掉 | 事件遺失 ❌ |
+
+- 放結尾的另一個風險：清 PR 的寫入還沒送到 EXTI 就返回 → NVIC 以為請求還在 → 多跑一次 ISR
+- 「放開頭會一直進 ISR」只發生在邊緣持續進來時，那代表每次事件都被處理，是正確行為
+
+```c
+void EXTI0_IRQHandler(void)
+{
+    EXTI->PR = EXTI_PR_PR0_Msk;   // 先清：處理期間的新邊緣能再設起 PR
+    g_exti0_count++;
+}
+```

@@ -7,7 +7,7 @@
 
 目前沒有。
 
-## 踩過的錯（72）
+## 踩過的錯（73）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -98,8 +98,9 @@
 - 用 |= 寫多 bit 欄位，以及清除時把整個暫存器清掉
 - 在 .h 裡把要給 main 呼叫的函式宣告成 static
 - 以為 EXTI_PR 用 |= 清除只會「碰撞」，其實會誤清其他 line
+- 以為 ISR 沒被 main 呼叫，就把 EXTI0_IRQHandler 加上 static
 
-## 解法（32）
+## 解法（33）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -150,6 +151,7 @@
 ### [SPRINT-W02-S01](notes/SPRINT-W02-S01.md) EXTI + NVIC（暫存器）
 
 - EXTI 第一步：用 AFIO_EXTICR1 把 PB0 接到 EXTI0
+- EXTI 第二步：設定 line 0 的邊緣、清 PR、開 IMR
 
 ## 待學清單（3 項還沒學）
 
