@@ -2139,6 +2139,12 @@
           "end": "2026-12-02 01:03",
           "prev_status": "進行中",
           "prev_finished": null
+        },
+        {
+          "start": "2026-12-02 22:08",
+          "end": "2026-12-02 23:55",
+          "prev_status": "進行中",
+          "prev_finished": null
         }
       ],
       "entries": [
@@ -2231,6 +2237,49 @@
           "type": "筆記",
           "text": "【筆記】ISR 裡清 PR 要放開頭，不要放結尾\n**PR 像門鈴指示燈：先關燈，處理期間的新事件才能再點亮；最後才關，會把處理期間的新事件一起關掉**\n\n| 放在哪 | ISR 執行中又來一次邊緣 | 結果 |\n|---|---|---|\n| 開頭 | PR 被重新設 1 → 返回後再進一次 ISR | 事件不遺失 ✅ |\n| 結尾 | 新的 PR 被一起清掉 | 事件遺失 ❌ |\n\n- 放結尾的另一個風險：清 PR 的寫入還沒送到 EXTI 就返回 → NVIC 以為請求還在 → 多跑一次 ISR\n- 「放開頭會一直進 ISR」只發生在邊緣持續進來時，那代表每次事件都被處理，是正確行為\n\n```c\nvoid EXTI0_IRQHandler(void)\n{\n    EXTI->PR = EXTI_PR_PR0_Msk;   // 先清：處理期間的新邊緣能再設起 PR\n    g_exti0_count++;\n}\n```",
           "resolved": null
+        },
+        {
+          "id": "e508defc3d",
+          "time": "2026-12-02 22:08",
+          "type": "筆記",
+          "text": "【筆記】搶佔優先權與子優先權\n**搶佔優先權決定「能不能打斷正在跑的 ISR」；子優先權只決定「同時在等時誰先」，永遠不能打斷別人**\n\n- 兩種都是數字越小越優先\n- 銀行櫃台比喻：搶佔 = VIP 等級（可以打斷櫃員正在服務的人）；子 = 同等級的號碼牌（只決定叫號順序）\n\n| 誰在跑 | 誰來了 | 結果 |\n|---|---|---|\n| A | B 的搶佔數字比 A 小 | B 打斷 A（巢狀中斷），B 跑完回到 A |\n| A | B 的搶佔數字 ≥ A | B 等 A 跑完，不看子優先權 |\n| （剛跑完） | B、C 都在等 | 先比搶佔 → 再比子 → 再比 IRQ 編號，小的先 |\n\n- 最常講錯：搶佔相同時，子優先權再小也打不斷正在跑的 ISR\n- 例：EXTI0（搶佔 2、子 1）在跑，X（搶佔 2、子 0）來了 → X 等；X 改成搶佔 1 → X 打斷 EXTI0",
+          "resolved": null
+        },
+        {
+          "id": "9915ecd5b2",
+          "time": "2026-12-02 22:08",
+          "type": "筆記",
+          "text": "【筆記】PRIGROUP 與優先權 byte：切法與寫法\n**每個中斷有一個 8-bit 優先權 byte，F1 只用高 4 bit；全晶片一份的 PRIGROUP（AIRCR [10:8]）決定這 4 bit 怎麼切成搶佔和子**\n\n| | 位置 | bit 數 | 份數 |\n|---|---|---|---|\n| `PRIGROUP` | `SCB_AIRCR` [10:8] | 3（值 0～7） | 全晶片一份 |\n| 優先權 byte（IRQ） | `NVIC->IP[IRQ 編號]`（`NVIC_IPR`） | 8，只用 [7:4] | 每個中斷一份 |\n| 優先權 byte（系統例外，如 SysTick） | `SCB->SHP[]`（`SCB_SHPRx`） | 8，只用 [7:4] | 每個例外一份 |\n\n| `PRIGROUP` | 搶佔 bit | 子 bit | 搶佔範圍 | 子範圍 |\n|---|---|---|---|---|\n| 0～3 | [7:4] | 無 | 0～15 | 0 |\n| 4 | [7:5] | [4] | 0～7 | 0～1 |\n| 5 | [7:6] | [5:4] | 0～3 | 0～3 |\n| 6 | [7] | [6:4] | 0～1 | 0～7 |\n| 7 | 無 | [7:4] | 0 | 0～15 |\n\n- `PRIGROUP` 3 bit：ARM 允許最多 8 bit 優先權，有 8 個切點；F1 只做 4 bit，所以 0～3 效果相同\n- IRQ 6 在 `IPR1` [23:16]：6 ÷ 4 = 1（第 1 個 IPR），6 % 4 = 2（第 2 個 byte）；CMSIS 直接用 `NVIC->IP[6]`\n- 值要左移 4：`NVIC->IP[6] = 5;` 會變成優先權 0（最高）；正確是 `5 << 4` = `0x50`（`__NVIC_PRIO_BITS` = 4）\n- 例：`PRIGROUP = 5`，`0x60` = `0110 0000` → `01 \\| 10` → 搶佔 1、子 2；搶佔 2、子 1 → `1001 0000` = `0x90`",
+          "resolved": null
+        },
+        {
+          "id": "11ba1e7312",
+          "time": "2026-12-02 22:09",
+          "type": "筆記",
+          "text": "【筆記】SCB_AIRCR 的鑰匙 VECTKEY：為什麼 |= 寫不進去\n**寫 AIRCR 時 [31:16] 必須是 0x05FA，否則整次寫入被忽略；但讀出來永遠是 0xFA05，所以讀改寫一定失敗**\n\n- 為什麼上鎖：AIRCR 裡有 `SYSRESETREQ`（寫 1 整顆晶片重設），防止亂寫的指標誤觸\n- 讀出值和鑰匙故意不同：讓「讀出來再寫回去」這種寫法必定開不了鎖\n\n| 寫法 | 寫回去的 [31:16] | 結果 |\n|---|---|---|\n| `SCB->AIRCR \\|= (5UL << 8);` | `0xFA05` | 被忽略，PRIGROUP 沒改 |\n| `SCB->AIRCR \\|= (0x05FAUL << 16) \\| (5UL << 8);` | `0xFA05 \\| 0x05FA` = `0xFFFF` | 被忽略 |\n\n- 不會有任何錯誤訊息，只能用 debugger 讀回 PRIGROUP 才發現\n- 正確做法：讀 → 清掉 [31:16] 和 PRIGROUP 欄位 → OR 上 `0x05FA << 16` 和新的 PRIGROUP → 寫回（同 EXTICR 的「先清欄位再填值」）",
+          "resolved": null
+        },
+        {
+          "id": "e712f65477",
+          "time": "2026-12-02 22:10",
+          "type": "問題",
+          "text": "【問題】算向量表位址時直接加 IRQ 編號，沒有乘 4\n**每個向量 4 bytes：IRQ n 的位址 = 0x40 + n × 4**\n\n- 錯在哪：IRQ 6 算成 `0x40 + 0x9F` = `0xDF`\n- 正確：`0x40 + 6 × 4` = `0x58`（前 16 格系統例外 × 4 = `0x40`）\n- 快速檢查：向量位址一定是 4 的倍數，奇數或不能被 4 整除的就是算錯",
+          "open": false,
+          "resolved": true
+        },
+        {
+          "id": "167345f19d",
+          "time": "2026-12-02 22:23",
+          "type": "筆記",
+          "text": "【筆記】中斷要過兩關：EXTI 的 PR 和 NVIC 的 pending\n**EXTI 的 PR 由軟體清；NVIC 的 pending 在 CPU 進入 ISR 時由硬體清；NVIC 閘門（ISER）關著時 pending 照樣會被記下**\n\n```text\nPB0 邊緣 → EXTI PR = 1 →（IMR = 1）→ EXTI 舉手 → NVIC pending = 1 →（ISER = 1、優先權夠）→ 進 ISR\n```\n\n| | EXTI 的 `PR` | NVIC 的 pending |\n|---|---|---|\n| 屬於 | ST 周邊 | Cortex-M3 核心 |\n| 何時變 1 | 選定的邊緣發生 | EXTI 舉手（PR = 1 且 IMR = 1） |\n| 誰清 | 軟體（ISR 裡寫 1） | 硬體（進入 ISR 時自動清） |\n| 閘門關著時 | 照樣變 1 | 照樣記下 |\n| 手動清除 | `EXTI->PR = EXTI_PR_PR0_Msk;` | `NVIC->ICPR[0] = (1UL << 6);` |\n\n- 比喻：PR = 門口的門鈴燈；NVIC pending = 櫃台待辦單；燈亮著 NVIC 就一直記\n- EXTI 只要 PR = 1（且 IMR = 1）就一直舉手 → 只清 NVIC pending 沒用，會馬上又被記上\n- 開 ISER 前的順序：清 EXTI PR → 清 NVIC pending（ICPR）→ 開 ISER；否則殘留的 pending 會在開閘瞬間觸發一次假中斷\n- `ISER`、`ICER`、`ISPR`、`ICPR` 都是寫 1 有效、寫 0 無作用 → 直接用 `=`，不用讀改寫",
+          "resolved": null
+        },
+        {
+          "id": "bc959f66bb",
+          "time": "2026-12-02 23:05",
+          "type": "筆記",
+          "text": "【筆記】CMSIS 定義在哪找：周邊在 stm32f103xb.h、核心在 core_cm3.h\n**NVIC、SCB、SysTick 屬於 Cortex-M3 核心，定義在 core_cm3.h；ST 周邊和 IRQ 編號在 stm32f103xb.h；CubeIDE 按 Ctrl 再點名字就會跳到定義**\n\n| 名稱 | 屬於 | 檔案 |\n|---|---|---|\n| `RCC`、`GPIOx`、`AFIO`、`EXTI`、`EXTI0_IRQn` | ST 周邊與中斷編號 | `stm32f103xb.h` |\n| `NVIC`、`SCB`、`SysTick`、`SCB_AIRCR_*` | ARM 核心 | `core_cm3.h` |\n\n- include 關係：`stm32f1xx.h` → `stm32f103xb.h` → `core_cm3.h`\n- CMSIS 沒有 VECTKEY 值的巨集，要自己寫 `0x05FAUL << SCB_AIRCR_VECTKEY_Pos`\n- 用 `EXTI0_IRQn`（= 6）取代魔術數字\n\n| 陣列 | 型態 | 一個元素裝幾個 IRQ | IRQ n 的位置 | IRQ 6 |\n|---|---|---|---|---|\n| `ISER`／`ICER`／`ISPR`／`ICPR` | `uint32_t[8]` | 32（每個 1 bit） | `[n / 32]` 的 bit `n % 32` | `[0]` bit 6 |\n| `IP` | `uint8_t[240]` | 1（每個 1 byte） | `[n]` | `[6]` |\n\n- 索引寫錯（例如 `ISER[6]`）不會有任何錯誤，寫入被默默忽略，中斷永遠不會開",
+          "resolved": null
         }
       ],
       "stage": "中斷與通訊",
@@ -2252,7 +2301,7 @@
         {
           "id": "m3",
           "text": "NVIC：致能、優先權分組、搶佔優先權與子優先權",
-          "done": null
+          "done": "2026-12-02"
         },
         {
           "id": "m4",

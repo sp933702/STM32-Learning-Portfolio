@@ -7,7 +7,7 @@
 
 目前沒有。
 
-## 踩過的錯（73）
+## 踩過的錯（74）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -99,6 +99,7 @@
 - 在 .h 裡把要給 main 呼叫的函式宣告成 static
 - 以為 EXTI_PR 用 |= 清除只會「碰撞」，其實會誤清其他 line
 - 以為 ISR 沒被 main 呼叫，就把 EXTI0_IRQHandler 加上 static
+- 算向量表位址時直接加 IRQ 編號，沒有乘 4
 
 ## 解法（33）
 
