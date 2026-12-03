@@ -18,6 +18,7 @@
 
 #include <stdint.h>
 
+#include "stm32f1xx.h"
 #include "clock_init.h"
 #include "bsp_gpio.h"
 #include "bsp_systick.h"
@@ -28,6 +29,15 @@
   #warning "FPU is not initialized, but the project is compiling for an FPU. Please initialize the FPU before use."
 #endif
 
+static void NVIC_PriorityGroup_Init(void)
+{
+	// 設定分組，控制切在哪個 bit，以分配搶佔和子優先的數量
+	// 因為他有多一個 VECTKEY 的機制，所以要先清空再寫入
+	// VECTKEY 沒有定義，要自己打
+	// 預期會分配各 2 個bit，理由是較平衡
+	SCB -> AIRCR = (SCB -> AIRCR & ~(SCB_AIRCR_VECTKEYSTAT_Msk | SCB_AIRCR_PRIGROUP_Msk))
+					| ((0x5FAUL << SCB_AIRCR_VECTKEY_Pos) | (0x5UL << SCB_AIRCR_PRIGROUP_Pos));
+}
 
 int main(void)
 {
@@ -41,6 +51,12 @@ int main(void)
 	{
 		/**/
 	}
+
+	// 設定搶佔優先級和子優先級
+	// 全晶片只在一個地方設一次，而且在所有模組初始化之前
+	// 後續每個模組只管自己的優先權 byte
+	// 拿掉或新增任何模組，都不會改變別人的優先權意義
+	NVIC_PriorityGroup_Init();
 
 	// 根據時鐘圖，FCLK 輸出跟 SYSCLK 有關係，所以要先設定好 SYSCLK
 	// LOAD 是用 72 MHz 算出來的，所以要放在切到 72 MHz 的 Clock_Init() 之後
