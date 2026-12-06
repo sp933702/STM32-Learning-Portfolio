@@ -101,7 +101,7 @@
 - 以為 ISR 沒被 main 呼叫，就把 EXTI0_IRQHandler 加上 static
 - 算向量表位址時直接加 IRQ 編號，沒有乘 4
 
-## 解法（33）
+## 解法（35）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -153,6 +153,8 @@
 
 - EXTI 第一步：用 AFIO_EXTICR1 把 PB0 接到 EXTI0
 - EXTI 第二步：設定 line 0 的邊緣、清 PR、開 IMR
+- EXTI 第四步：設定 NVIC（分組、優先權、清 pending、開閘門）
+- 故意不清 EXTI_PR：ISR 無限重入，主迴圈和低優先權中斷被餓死
 
 ## 待學清單（3 項還沒學）
 

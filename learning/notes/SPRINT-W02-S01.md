@@ -2,7 +2,7 @@
 
 - 狀態：**進行中**
 - 階段：中斷與通訊　主題：EXTI
-- 進行次數：6 次（最近一次：2026-12-03）
+- 進行次數：7 次（最近一次：2026-12-06）
 - 程式碼：[projects/SPRINT-W02-S01](../../projects/SPRINT-W02-S01)
 
 ## 任務內容
@@ -400,3 +400,113 @@ PB0 邊緣 → EXTI PR = 1 →（IMR = 1）→ EXTI 舉手 → NVIC pending = 1 
 
 - 判斷：手冊寫「寫 0 無作用」「rc_w1」「w1s」→ 可用 `=`；一般 rw 且有別人的 bit → `\|=`、`&= ~`、先清欄位再填值
 - 自問：這個暫存器裡有沒有我不該碰的 bit？
+
+### [解法] 2026-12-06 23:00
+
+【解法】EXTI 第四步：設定 NVIC（分組、優先權、清 pending、開閘門）
+**PRIGROUP 在 main 設一次；EXTI0 的優先權 byte 寫高 4 bit；先清 NVIC pending 再開 ISER**
+
+- 為什麼：EXTI 已經會舉手，但 NVIC 的閘門預設關閉，CPU 不會被打斷；NVIC 也決定誰能打斷誰
+
+| 暫存器 | 欄位（bit） | 設定值 | 代表什麼 | 為什麼選這個值 |
+|---|---|---|---|---|
+| `SCB->AIRCR` | VECTKEY（31:16） | 寫 `0x05FA` | 鑰匙 | 不寫鑰匙整次寫入被忽略 |
+| `SCB->AIRCR` | PRIGROUP（10:8） | `101`（5） | 搶佔 2 bit、子 2 bit | 兩種都有 4 級，較平衡 |
+| `NVIC->IP[EXTI0_IRQn]` | 優先權（7:4） | `1000`（`0x80`） | 搶佔 2、子 0 | UART > 按鍵 > SysTick（搶佔 3） |
+| `NVIC->ICPR[0]` | bit 6 | 寫 `1` | 清 IRQ 6 的 NVIC pending | 防止殘留 pending 一開閘就觸發 |
+| `NVIC->ISER[0]` | bit 6 | 寫 `1` | 開 IRQ 6 的閘門 | 寫 0 無作用 → 用 `=` |
+
+- 預期值＝實測值：`SCB_AIRCR` = `0xFA050500`（讀出鑰匙是 `0xFA05`）、`NVIC_IPR1` = `0x00800000`、`NVIC_ISER0` = `0x40`、`SCB_SHPR3` = `0xF0000000`
+- 讀 `ISER` 和 `ICER` 都會得到「目前開著的 IRQ」（都是 `0x40`）
+- 為什麼是這個順序：
+  - PRIGROUP 最先（main 裡 `Clock_Init()` 之後、所有 BSP 之前）：優先權 byte 的意義取決於它
+  - 優先權在開閘之前：開了才設，中間那段用的是重設值 0（最高）
+  - 清 EXTI PR → 清 NVIC pending → 開 ISER：EXTI 還在舉手的話，NVIC pending 清了又會被設回去
+
+```c
+// main.c
+static void NVIC_PriorityGroup_Init(void)
+{
+    SCB->AIRCR = (SCB->AIRCR & ~(SCB_AIRCR_VECTKEYSTAT_Msk | SCB_AIRCR_PRIGROUP_Msk))
+               | (0x5FAUL << SCB_AIRCR_VECTKEY_Pos) | (5UL << SCB_AIRCR_PRIGROUP_Pos);
+}
+
+// bsp_exti.c，BSP_EXTI0_Init() 開完 IMR 之後
+NVIC->IP[EXTI0_IRQn]              = 0x8UL << 4U;              // 搶佔 2、子 0
+NVIC->ICPR[EXTI0_IRQn >> 5U]      = 1UL << EXTI0_IRQn;        // 清 NVIC pending
+NVIC->ISER[EXTI0_IRQn >> 5U]      = 1UL << EXTI0_IRQn;        // 開閘門
+```
+
+### [筆記] 2026-12-06 23:01
+
+【筆記】Debug 視窗的 <signal handler called>：硬體進中斷的痕跡
+**進中斷時硬體自動把 8 個暫存器推進堆疊，並把 LR 設成 EXC_RETURN（0xFFFFFFF9），GDB 認得它所以顯示 <signal handler called>**
+
+- 在 ISR 裡停下時的 call stack（由下往上讀）：
+
+```text
+EXTI0_IRQHandler() at bsp_exti.c:47     ← 目前位置
+<signal handler called> at 0xfffffff9   ← 硬體進中斷
+main() at main.c:87                     ← main 被打斷的位置
+```
+
+- 硬體自動推進堆疊的 8 個暫存器：R0～R3、R12、LR、PC、xPSR（存好返回後從哪繼續）
+- `0xFFFFFFF9` = EXC_RETURN：返回 Thread 模式、使用 MSP
+- 所以 ISR 用一般 C 函式寫就能正確返回；推堆疊要時間（Cortex-M3 約 12 個週期），是中斷延遲的一部分
+
+### [筆記] 2026-12-06 23:01
+
+【筆記】實測：按鍵直接接 EXTI 計數，一次按壓會觸發幾十到上百次
+**機械彈跳在 1→0 的瞬間產生大量下降緣，ISR 每個都抓得到；按 10 下計數 675 次**
+
+| 第幾次 | 這次加了 |
+|---|---|
+| 1～4 | 26、55、52、74 |
+| 5～6 | 1、11 |
+| 7～10 | 177、80、110、89 |
+
+- 彈跳次數完全不固定（1～177）→ EXTI 不能直接拿來數按鍵
+- 按住不放不會增加：FTSR 只在 1→0 的瞬間觸發，持續 0 沒有邊緣
+- LED 照常閃：ISR 只有兩行，主迴圈幾乎不受影響
+- 停在 ISR 裡時 SFRs 不會自動刷新，要按 RD 才是當下的值；「尺寸：32」是 32 bit，不是值
+
+### [解法] 2026-12-06 23:21
+
+【解法】故意不清 EXTI_PR：ISR 無限重入，主迴圈和低優先權中斷被餓死
+**EXTI 只要 PR = 1 就一直對 NVIC 舉手；進 ISR 時硬體清掉的 NVIC pending 馬上又被設回去，返回時立刻再進 ISR，永遠出不來**
+
+- 做法：把 `EXTI0_IRQHandler` 裡的 `EXTI->PR = EXTI_PR_PR0_Msk;` 註解掉，按一下按鍵
+- 實測現象：
+
+| 觀察 | 結果 |
+|---|---|
+| `g_exti0_count` | 持續暴增（每秒數百萬次，滿了繞回 0） |
+| LED（主迴圈每 500 ms 切換） | 不再閃 |
+| 暫停位置 | 每次都在 ISR 裡（`g_exti0_count++`） |
+| call stack 底層 | 每次都是同一個位置（`Button_Debounce_Update()` → `main()`），main 再也沒回去過 |
+| `EXTI_PR` | 一直是 `0x1` |
+| SysTick（搶佔 3） | 不會執行，tick 凍結 |
+
+- 連鎖過程：
+
+| 順序 | 事件 | EXTI PR | NVIC pending |
+|---|---|---|---|
+| 1 | 下降緣 | 1 | 1 |
+| 2 | 進 ISR，硬體清 NVIC pending | 1 | 0 |
+| 3 | PR 還是 1 → EXTI 一直舉手 | 1 | 1 |
+| 4 | 返回時 EXTI0 還在等、比 main 高 → 直接再進 ISR（tail-chaining） | 1 | 0→1 |
+
+- 影響範圍：main 停住；搶佔數字 ≥ 自己的中斷排隊永遠排輸；搶佔數字更小的中斷還能跑 → 系統「半死不活」
+- 認出它：暫停永遠在同一個 ISR、main 位置不變、pending flag 一直是 1、低優先權中斷全停
+- 正確：ISR 開頭清 PR（`EXTI->PR = EXTI_PR_PR0_Msk;`）
+- SysTick 不是被「插隊」：是每次 ISR 返回時 NVIC 比較兩個 pending，搶佔 2 贏 3，SysTick 永遠排輸
+
+### [筆記] 2026-12-06 23:21
+
+【筆記】tail-chaining（尾鏈）：ISR 返回時還有中斷在等，就直接進下一個
+**Cortex-M3 在 ISR 結束時若有優先權夠高的 pending，不恢復 main 的暫存器，直接跳進下一個 ISR**
+
+- 正常：進 ISR 推 8 個暫存器 → ISR → 返回時彈出 8 個暫存器 → 回到 main
+- 尾鏈：ISR A 結束 → 發現 B 在等 → 省略「彈出再推入」→ 直接進 B（約 6 個週期，比完整進出快）
+- 好處：連續中斷時延遲較小
+- 副作用：不清 pending flag 時，main 連一條指令都跑不到（見「故意不清 EXTI_PR」）
