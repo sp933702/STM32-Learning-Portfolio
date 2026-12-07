@@ -7,7 +7,7 @@
 
 目前沒有。
 
-## 踩過的錯（74）
+## 踩過的錯（75）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -100,6 +100,7 @@
 - 以為 EXTI_PR 用 |= 清除只會「碰撞」，其實會誤清其他 line
 - 以為 ISR 沒被 main 呼叫，就把 EXTI0_IRQHandler 加上 static
 - 算向量表位址時直接加 IRQ 編號，沒有乘 4
+- 以為 volatile 只保證讀、不保證寫，所以解決不了競爭
 
 ## 解法（35）
 

@@ -7,7 +7,8 @@
 #include "stm32f1xx.h"
 #include "bsp_exti.h"
 
-volatile uint32_t g_exti0_count = 0U;
+// s_ 前墜代表宣告為 static
+static volatile uint32_t s_exti0_count = 0U;
 
 void BSP_EXTI0_Init(void)
 {
@@ -46,5 +47,16 @@ void EXTI0_IRQHandler(void)
 	// 清除 line 0 的 PR
 	EXTI -> PR = EXTI_PR_PR0_Msk;
 	// 計數器紀錄變化次數
-	g_exti0_count ++;
+	s_exti0_count ++;
+}
+
+uint32_t BSP_EXTI0_TakeCount(void)
+{
+	uint32_t count;
+	// 開啟臨界區進行讀值，避免讀值到賦值的過程中，次數出現非預期變化，並於讀完後關閉
+	__disable_irq();
+	count = s_exti0_count;
+	s_exti0_count = 0;
+	__enable_irq();
+	return count;
 }

@@ -2,7 +2,7 @@
 
 - 狀態：**進行中**
 - 階段：中斷與通訊　主題：EXTI
-- 進行次數：7 次（最近一次：2026-12-06）
+- 進行次數：8 次（最近一次：2026-12-07）
 - 程式碼：[projects/SPRINT-W02-S01](../../projects/SPRINT-W02-S01)
 
 ## 任務內容
@@ -510,3 +510,67 @@ main() at main.c:87                     ← main 被打斷的位置
 - 尾鏈：ISR A 結束 → 發現 B 在等 → 省略「彈出再推入」→ 直接進 B（約 6 個週期，比完整進出快）
 - 好處：連續中斷時延遲較小
 - 副作用：不清 pending flag 時，main 連一條指令都跑不到（見「故意不清 EXTI_PR」）
+
+### [筆記] 2026-12-07 22:53
+
+【筆記】g_exti0_count++ 不是一次完成：讀、改、寫三步
+**一行 C 的 ++ 會編譯成 ldr / adds / str，任兩條指令之間都可能被中斷打斷**
+
+```text
+ldr  r3, [pc, #20]   ; 取得變數位址 0x2000001c
+ldr  r3, [r3, #0]    ; 讀：RAM → r3
+adds r3, #1          ; 改：r3 + 1
+ldr  r2, [pc, #12]   ; 再取位址
+str  r3, [r2, #0]    ; 寫：r3 → RAM
+```
+
+- 看組合語言：除錯暫停時開 Disassembly；或打開 `Debug/<專案名>.list` 搜尋函式名稱（不用除錯）
+- 在 ISR 裡 ++ 是安全的：main 不會打斷 ISR
+- 危險的是 main 也改同一個變數。例：main 想取走次數並歸零
+
+| 時間 | 誰 | 動作 | count | n |
+|---|---|---|---|---|
+| 1 | main | `n = count;` | 5 | 5 |
+| 2 | ISR | `count++` | 6 | 5 |
+| 3 | main | `count = 0;` | 0 | 5 |
+
+- 第 6 次被歸零蓋掉，永遠消失 → 競爭條件（race condition）
+
+### [問題] 2026-12-07 22:54
+
+【問題】以為 volatile 只保證讀、不保證寫，所以解決不了競爭
+**volatile 讀和寫都保證會真的存取記憶體；它不保證的是「一連串存取中間不被打斷」（原子性）**
+
+- 錯在哪：結論「volatile 解決不了競爭」對，理由「只保證讀」錯
+
+| volatile 保證 | volatile 不保證 |
+|---|---|
+| 每次讀都真的去記憶體讀 | 讀→改→寫中間不被中斷 |
+| 每次寫都真的寫回記憶體 | 兩行程式之間不被中斷 |
+
+- 競爭的例子中每次讀寫都有真的到 RAM，volatile 已經盡責；問題是中斷插在兩次存取之間
+- 解法要靠原子性：讓那一小段不能被打斷（臨界區）
+
+### [筆記] 2026-12-07 23:18
+
+【筆記】PRIMASK 與 __disable_irq()／__enable_irq()：臨界區
+**PRIMASK = 1 擋住所有可設定優先權的例外（只剩 Reset、NMI、HardFault）；CMSIS 用 cpsid i／cpsie i 設定它**
+
+- PM0056 位置：The Cortex-M3 processor → Programmers model → Core registers → Exception mask registers → Priority mask register；指令在 instruction set → Miscellaneous instructions → CPS
+
+| 例外 | 優先權 | PRIMASK = 1 |
+|---|---|---|
+| Reset、NMI、HardFault | 固定（-3、-2、-1） | 擋不住 |
+| 所有 IRQ、SysTick、SVCall、PendSV… | 可設定 | 全部擋住（設多高都沒用） |
+
+```c
+// cmsis_gcc.h（GCC 用這份；cmsis_armcc.h 是 Keil 的）
+__STATIC_FORCEINLINE void __disable_irq(void) { __ASM volatile ("cpsid i" : : : "memory"); }
+__STATIC_FORCEINLINE void __enable_irq(void)  { __ASM volatile ("cpsie i" : : : "memory"); }
+```
+
+- `"memory"`：編譯器屏障，不准把記憶體讀寫搬過這條指令，否則臨界區可能失效
+- `cmsis_compiler.h` 依編譯器選檔：`__GNUC__` → `cmsis_gcc.h`
+- 臨界區裡發生邊緣：PR = 1、NVIC pending = 1，開中斷後立刻進 ISR → 延後不遺失；但發生兩次以上會合併成一次 → 遺失
+- 要短的理由：所有中斷一起延後（優先權無效）；同來源多次合併遺失（SysTick 少算）；周邊緩衝溢位（UART overrun）
+- 原則：只包住真正需要原子性的幾行，不在裡面呼叫慢函式或等待
