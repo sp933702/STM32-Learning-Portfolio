@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STM32 暫存器學習卡 · 動態同步版</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --bg-subtle: #eef1f7;
+      --surface: #ffffff;
+      --surface-hover: #f9fafc;
+      --border: #e2e6ef;
+      --border-strong: #cbd2e1;
+      --text: #141926;
+      --text-secondary: #4a5568;
+      --text-muted: #718096;
+
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: rgba(37, 99, 235, 0.10);
+
+      --core: #2563eb;
+      --core-soft: rgba(37, 99, 235, 0.10);
+      --core-border: rgba(37, 99, 235, 0.25);
+
+      --pitfall: #d97706;
+      --pitfall-soft: rgba(217, 119, 6, 0.11);
+      --pitfall-border: rgba(217, 119, 6, 0.28);
+
+      --interview: #059669;
+      --interview-soft: rgba(5, 150, 105, 0.11);
+      --interview-border: rgba(5, 150, 105, 0.28);
+
+      --auto: #7c3aed;
+      --auto-soft: rgba(124, 58, 237, 0.11);
+      --auto-border: rgba(124, 58, 237, 0.28);
+
+      --again: #e11d48;
+      --again-soft: rgba(225, 29, 72, 0.10);
+      --hard: #d97706;
+      --hard-soft: rgba(217, 119, 6, 0.11);
+      --mastered: #059669;
+      --mastered-soft: rgba(5, 150, 105, 0.11);
+      --unseen: #94a3b8;
+
+      --code-bg: #161b26;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #edf1f7;
+      --inline-code-text: #1e3a8a;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 10px 30px -10px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.04);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, ui-monospace, SFMono-Regular, monospace;
+    }
+
+    html.dark {
+      --bg: #0c111d;
+      --bg-subtle: #131b2e;
+      --surface: #161f33;
+      --surface-hover: #1d2740;
+      --border: #25314d;
+      --border-strong: #344469;
+      --text: #eef2ff;
+      --text-secondary: #cbd5e1;
+      --text-muted: #8b9bb4;
+
+      --primary: #60a5fa;
+      --primary-hover: #3b82f6;
+      --primary-soft: rgba(96, 165, 250, 0.14);
+
+      --core: #60a5fa;
+      --core-soft: rgba(96, 165, 250, 0.14);
+      --core-border: rgba(96, 165, 250, 0.30);
+
+      --pitfall: #fbbf24;
+      --pitfall-soft: rgba(251, 191, 36, 0.13);
+      --pitfall-border: rgba(251, 191, 36, 0.30);
+
+      --interview: #34d399;
+      --interview-soft: rgba(52, 211, 153, 0.13);
+      --interview-border: rgba(52, 211, 153, 0.30);
+
+      --auto: #a78bfa;
+      --auto-soft: rgba(167, 139, 250, 0.15);
+      --auto-border: rgba(167, 139, 250, 0.32);
+
+      --again: #fb7185;
+      --again-soft: rgba(251, 113, 133, 0.14);
+      --hard: #fbbf24;
+      --hard-soft: rgba(251, 191, 36, 0.14);
+      --mastered: #34d399;
+      --mastered-soft: rgba(52, 211, 153, 0.14);
+      --unseen: #64748b;
+
+      --code-bg: #090d16;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #1f2b45;
+      --inline-code-text: #93c5fd;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-md: 0 16px 36px -12px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 18px 44px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+    .brand-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid var(--core-border);
+    }
+    .brand p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s, color 0.15s;
+      user-select: none;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #ffffff; }
+    .btn-accent {
+      background: var(--auto-soft);
+      border-color: var(--auto-border);
+      color: var(--auto);
+      font-weight: 600;
+    }
+    .btn-accent:hover { background: var(--auto); color: #ffffff; border-color: var(--auto); }
+    .btn-active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-secondary);
+    }
+    .btn-ghost:hover { background: var(--bg-subtle); border-color: transparent; }
+
+    /* Progress Strip */
+    .stats-strip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 18px;
+      margin-bottom: 9px;
+      font-size: 13px;
+    }
+    .stats-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .metric {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-secondary);
+    }
+    .metric strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-mastered { background: var(--mastered); }
+    .dot-hard { background: var(--hard); }
+    .dot-again { background: var(--again); }
+    .dot-unseen { background: var(--unseen); }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+    .pb-seg { height: 100%; transition: width 0.35s ease; }
+    .pb-mastered { background: var(--mastered); }
+    .pb-hard { background: var(--hard); }
+    .pb-again { background: var(--again); }
+
+    /* Sync Banner (shown when browser overlay active or bundle missing) */
+    .sync-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: var(--radius-md);
+      background: var(--auto-soft);
+      border: 1px solid var(--auto-border);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .sync-banner.warn {
+      background: var(--pitfall-soft);
+      border-color: var(--pitfall-border);
+    }
+
+    /* Filter Bar */
+    .filter-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .pill-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: thin;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+    .pill .cnt {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.8;
+    }
+    .pill.type-core.active { background: var(--core); border-color: var(--core); }
+    .pill.type-pitfall.active { background: var(--pitfall); border-color: var(--pitfall); color: #fff; }
+    .pill.type-interview.active { background: var(--interview); border-color: var(--interview); color: #fff; }
+    html.dark .pill.type-pitfall.active,
+    html.dark .pill.type-interview.active { color: #0c111d; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .controls-left, .controls-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 200px;
+      flex: 1 1 210px;
+      max-width: 300px;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 6px 28px 6px 30px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: var(--primary); background: var(--surface); }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      color: var(--text-muted);
+      pointer-events: none;
+      font-size: 13px;
+    }
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 5px;
+      font-size: 14px;
+      display: none;
+    }
+    .search-clear.visible { display: inline-block; }
+
+    select.select-ctrl {
+      padding: 6px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      outline: none;
+    }
+    select.select-ctrl:focus { border-color: var(--primary); }
+
+    .seg-toggle {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+    }
+    .seg-toggle button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      font-size: 12.5px;
+      font-family: inherit;
+      font-weight: 500;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .seg-toggle button.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+      font-weight: 600;
+    }
+
+    /* Study Stage */
+    .study-stage { perspective: 1400px; }
+    .deck-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .deck-counter {
+      font-family: var(--font-mono);
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+    .auto-next-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .auto-next-label input { accent-color: var(--primary); cursor: pointer; }
+
+    /* Flashcard */
+    .flashcard {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      transform-style: preserve-3d;
+      transition: transform 0.13s ease-in, opacity 0.13s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .flashcard.flip-out { transform: rotateY(90deg) scale(0.985); opacity: 0.7; }
+    .flashcard.flip-in-start { transform: rotateY(-90deg) scale(0.985); opacity: 0.7; transition: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .flashcard, .flashcard.flip-out, .flashcard.flip-in-start {
+        transition: opacity 0.12s ease !important;
+        transform: none !important;
+      }
+    }
+
+    .card-accent-bar { height: 4px; width: 100%; flex-shrink: 0; }
+    .accent-core { background: var(--core); }
+    .accent-pitfall { background: var(--pitfall); }
+    .accent-interview { background: var(--interview); }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 16px 24px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-badges {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .badge-id { font-family: var(--font-mono); background: var(--bg-subtle); color: var(--text-secondary); }
+    .badge-lesson { background: var(--bg-subtle); color: var(--text); }
+    .badge-core { background: var(--core-soft); color: var(--core); border: 1px solid var(--core-border); }
+    .badge-pitfall { background: var(--pitfall-soft); color: var(--pitfall); border: 1px solid var(--pitfall-border); }
+    .badge-interview { background: var(--interview-soft); color: var(--interview); border: 1px solid var(--interview-border); }
+    .badge-auto { background: var(--auto-soft); color: var(--auto); border: 1px solid var(--auto-border); font-size: 11px; }
+    .badge-user { background: var(--primary-soft); color: var(--primary); border: 1px solid var(--core-border); font-size: 11px; }
+
+    .badge-status {
+      font-size: 12px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .st-unseen { background: var(--bg-subtle); color: var(--text-muted); }
+    .st-again { background: var(--again-soft); color: var(--again); }
+    .st-hard { background: var(--hard-soft); color: var(--hard); }
+    .st-mastered { background: var(--mastered-soft); color: var(--mastered); }
+
+    .card-front {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 30px 28px 24px;
+      cursor: pointer;
+    }
+    .side-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .question-text {
+      font-size: 19px;
+      font-weight: 600;
+      line-height: 1.6;
+      color: var(--text);
+      margin: 0;
+    }
+    .question-text p { margin: 0 0 12px; }
+    .question-text p:last-child { margin-bottom: 0; }
+    .question-text pre { margin: 14px 0 4px; font-weight: 400; }
+
+    .hint-box {
+      margin-top: 20px;
+      padding: 12px 15px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border-left: 3px solid var(--primary);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      display: none;
+    }
+    .hint-box.visible { display: block; }
+    .hint-box strong { color: var(--primary); }
+
+    .front-tap-hint {
+      margin-top: 28px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .card-back {
+      flex: 1;
+      padding: 20px 26px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .question-recap {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      padding-bottom: 12px;
+      border-bottom: 1px dashed var(--border);
+    }
+    .question-recap strong { color: var(--text-secondary); }
+
+    .tldr-box {
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.6;
+      border: 1px solid transparent;
+    }
+    .tldr-core { background: var(--core-soft); border-color: var(--core-border); color: var(--text); }
+    .tldr-pitfall { background: var(--pitfall-soft); border-color: var(--pitfall-border); color: var(--text); }
+    .tldr-interview { background: var(--interview-soft); border-color: var(--interview-border); color: var(--text); }
+    .tldr-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      opacity: 0.85;
+    }
+
+    .answer-body { font-size: 14.5px; color: var(--text); line-height: 1.7; }
+    .answer-body p { margin: 0 0 10px; }
+    .answer-body ul, .answer-body ol { margin: 6px 0 10px; padding-left: 22px; }
+    .answer-body li { margin-bottom: 5px; }
+    .answer-body blockquote {
+      margin: 10px 0;
+      padding: 12px 16px;
+      background: var(--bg-subtle);
+      border-left: 3.5px solid var(--interview);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 8px 0 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 420px; }
+    th, td { padding: 8px 11px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--bg-subtle); font-weight: 600; color: var(--text-secondary); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      padding: 1.5px 5px;
+      border-radius: 5px;
+    }
+    pre {
+      margin: 10px 0;
+      padding: 13px 15px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: var(--radius-sm);
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    pre code { background: transparent; color: inherit; padding: 0; font-size: inherit; border-radius: 0; }
+
+    .followup-box {
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+    .card-footer-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .tag-list { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 5px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+    }
+    .source-link { color: var(--primary); text-decoration: none; font-family: var(--font-mono); font-size: 11.5px; }
+    .source-link:hover { text-decoration: underline; }
+
+    /* Action Dock */
+    .action-dock {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .dock-center {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .btn-rate {
+      min-width: 110px;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+    }
+    .btn-rate-again { background: var(--again-soft); border-color: rgba(225, 29, 72, 0.35); color: var(--again); }
+    .btn-rate-again:hover { background: var(--again); color: #fff; border-color: var(--again); }
+    .btn-rate-hard { background: var(--hard-soft); border-color: rgba(217, 119, 6, 0.35); color: var(--hard); }
+    .btn-rate-hard:hover { background: var(--hard); color: #fff; border-color: var(--hard); }
+    .btn-rate-mastered { background: var(--mastered-soft); border-color: rgba(5, 150, 105, 0.35); color: var(--mastered); }
+    .btn-rate-mastered:hover { background: var(--mastered); color: #fff; border-color: var(--mastered); }
+    html.dark .btn-rate-again:hover,
+    html.dark .btn-rate-hard:hover,
+    html.dark .btn-rate-mastered:hover { color: #0c111d; }
+
+    .btn-flip-big { min-width: 180px; padding: 10px 22px; font-size: 14px; }
+
+    kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-subtle);
+      color: var(--text-secondary);
+      box-shadow: 0 1px 0 var(--border-strong);
+    }
+    .btn-primary kbd {
+      background: rgba(255,255,255,0.18);
+      border-color: rgba(255,255,255,0.35);
+      color: #fff;
+      box-shadow: none;
+    }
+
+    .shortcuts-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 18px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Empty & Complete states */
+    .state-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 46px 26px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+    .state-card h2 { margin: 0 0 8px; font-size: 20px; }
+    .state-card p { margin: 0 0 20px; color: var(--text-muted); font-size: 14px; }
+    .state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+    /* List / Browse Mode */
+    .list-view { display: flex; flex-direction: column; gap: 10px; }
+    .list-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s;
+    }
+    .list-item:hover { border-color: var(--border-strong); }
+    .list-summary {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 14px 18px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--text);
+      font-family: inherit;
+    }
+    .list-summary-main { flex: 1; min-width: 0; }
+    .list-summary-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .list-q { font-size: 14.5px; font-weight: 600; line-height: 1.5; color: var(--text); }
+    .list-chevron { color: var(--text-muted); font-size: 13px; transition: transform 0.2s; padding-top: 2px; }
+    .list-item.open .list-chevron { transform: rotate(180deg); }
+    .list-detail { display: none; padding: 0 18px 16px; border-top: 1px solid var(--border); }
+    .list-item.open .list-detail { display: block; }
+    .list-detail-inner { padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .list-detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 28, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { margin: 0; font-size: 16.5px; }
+    .modal-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .lesson-stat-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .lesson-stat-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13.5px;
+    }
+    .lesson-stat-nums { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); }
+
+    .port-group {
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .port-group h4 { margin: 0 0 5px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .port-group p { margin: 0 0 10px; font-size: 12.5px; color: var(--text-muted); line-height: 1.55; }
+    .port-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 20px 16px;
+      text-align: center;
+      background: var(--surface);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 10px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--auto);
+      background: var(--auto-soft);
+    }
+    .dropzone strong { display: block; margin-bottom: 4px; font-size: 14px; }
+    .dropzone span { font-size: 12.5px; color: var(--text-muted); }
+
+    .page-drop-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 250;
+      padding: 24px;
+    }
+    .page-drop-overlay.active { display: flex; }
+    .page-drop-box {
+      border: 2.5px dashed #a78bfa;
+      background: var(--surface);
+      color: var(--text);
+      padding: 36px 44px;
+      border-radius: var(--radius-lg);
+      text-align: center;
+      max-width: 480px;
+      box-shadow: var(--shadow-md);
+    }
+    .page-drop-box h2 { margin: 0 0 8px; font-size: 20px; }
+    .page-drop-box p { margin: 0; color: var(--text-muted); font-size: 14px; }
+
+    /* Form Controls */
+    .form-grid { display: flex; flex-direction: column; gap: 12px; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      outline: none;
+    }
+    .field textarea { min-height: 82px; resize: vertical; line-height: 1.55; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); background: var(--surface); }
+    .check-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .check-inline input { accent-color: var(--auto); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text);
+      color: var(--bg);
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 300;
+      box-shadow: var(--shadow-md);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 640px) {
+      .app { padding: 14px 12px 36px; }
+      .brand h1 { font-size: 18px; }
+      .card-head { padding: 12px 16px 10px; }
+      .card-front { padding: 22px 16px 18px; }
+      .card-back { padding: 16px 16px 18px; }
+      .question-text { font-size: 16.5px; }
+      .btn-rate { flex: 1 1 30%; min-width: 88px; padding: 9px 8px; font-size: 12.5px; }
+      .shortcuts-bar { display: none; }
+      .form-row-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="brand">
+        <h1>
+          STM32 暫存器學習卡
+          <span class="brand-chip">F103C8 · 動態同步</span>
+        </h1>
+        <p id="brandSubtitle">載入中...</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-accent" id="btnSync" title="載入最新 progress.json 或同步新增內容">🔄 套用新資料</button>
+        <button class="btn" id="btnAddCard" title="直接新增自訂學習卡">＋ 新增卡片</button>
+        <button class="btn" id="btnStats" title="檢視各課題熟練度統計">📊 課題進度</button>
+        <button class="btn" id="btnPort" title="備份熟練度或匯出 Anki">💾 備份／匯出</button>
+        <button class="btn" id="btnTheme" title="切換淺色／深色主題">🌙 深色</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Sync Status Banner -->
+    <div id="syncBanner" class="sync-banner hidden"></div>
+
+    <!-- Overall Mastery Strip -->
+    <section class="stats-strip" aria-label="總體進度">
+      <div class="stats-row">
+        <div class="stats-metrics" id="statsMetrics"></div>
+        <div class="metric" id="todayReviews">今日複習 <strong>0</strong> 次</div>
+      </div>
+      <div class="progress-bar" id="overallProgressBar" role="progressbar" aria-label="整體熟練度進度條"></div>
+    </section>
+
+    <!-- Filters & Controls -->
+    <section class="filter-panel" aria-label="篩選與搜尋">
+      <div class="pill-row" id="lessonPills"></div>
+      <div class="controls-row">
+        <div class="controls-left">
+          <div class="pill-row" id="typePills" style="padding-bottom:0;"></div>
+          <select id="statusFilter" class="select-ctrl" aria-label="篩選熟練度">
+            <option value="all">全部熟練度</option>
+            <option value="todo">待複習（未熟練）</option>
+            <option value="again">需加強</option>
+            <option value="hard">模糊</option>
+            <option value="unseen">未複習</option>
+            <option value="mastered">已熟練</option>
+          </select>
+        </div>
+        <div class="controls-right">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" placeholder="搜尋關鍵字、暫存器、0x... (/)" autocomplete="off" />
+            <button class="search-clear" id="searchClear" aria-label="清除搜尋">×</button>
+          </div>
+          <button class="btn" id="btnShuffle" title="隨機打亂目前卡片順序 (S)">🔀 洗牌</button>
+          <div class="seg-toggle" role="tablist" aria-label="檢視模式">
+            <button id="modeStudy" class="active" role="tab" aria-selected="true">翻卡</button>
+            <button id="modeList" role="tab" aria-selected="false">清單</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Study Mode -->
+    <main id="studyView" class="study-stage">
+      <div class="deck-meta">
+        <span class="deck-counter" id="deckCounter">第 0 / 0 張</span>
+        <label class="auto-next-label">
+          <input type="checkbox" id="chkAutoNext" checked />
+          評分後自動跳下一張
+        </label>
+      </div>
+
+      <div id="cardContainer"></div>
+
+      <div class="action-dock" id="actionDock">
+        <button class="btn" id="btnPrev" title="上一張 (←)">← 上一張</button>
+        <div class="dock-center" id="dockCenter"></div>
+        <button class="btn" id="btnNext" title="下一張 (→)">下一張 →</button>
+      </div>
+
+      <div class="shortcuts-bar">
+        <span><kbd>Space</kbd> 翻面</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> 上／下一張</span>
+        <span><kbd>H</kbd> 提示</span>
+        <span><kbd>1</kbd> 需加強 · <kbd>2</kbd> 模糊 · <kbd>3</kbd> 已熟練</span>
+        <span><kbd>S</kbd> 洗牌</span>
+        <span><kbd>/</kbd> 搜尋</span>
+      </div>
+    </main>
+
+    <!-- List / Browse Mode -->
+    <section id="listView" class="list-view hidden"></section>
+  </div>
+
+  <!-- Full-page drag & drop overlay -->
+  <div class="page-drop-overlay" id="pageDropOverlay">
+    <div class="page-drop-box">
+      <h2>📂 放開檔案立即套用新資料</h2>
+      <p>支援拖曳 <code>progress.json</code>（自動同步新增筆記與新課題）或 <code>flashcards_custom.json</code>（匯入自訂卡組）</p>
+    </div>
+  </div>
+
+  <!-- Sync / Apply New Data Modal -->
+  <div class="modal-backdrop" id="syncModal" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="syncModalTitle">🔄 套用最新學習資料（零重工同步）</h3>
+        <button class="btn btn-ghost" data-close="syncModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="port-group">
+          <h4>方式 1：直接選擇或拖曳最新 <code>progress.json</code>（免開終端機）</h4>
+          <p>系統會自動辨識你之後在學習進度 App 新增的<strong>新課題</strong>（如 W02-S02、W02-S04…）與<strong>新增筆記／問題／解法／面試卡</strong>，自動轉成結構化卡片並保留既有 78 張精選卡與所有熟練度紀錄！</p>
+          <div class="dropzone" id="syncDropzone">
+            <strong>📥 點擊選擇 <code>progress.json</code>（或直接拖曳檔案到此）</strong>
+            <span>也支援選擇 <code>flashcards_custom.json</code> 更新自訂卡組</span>
+          </div>
+          <input type="file" id="syncFileInput" accept=".json" class="hidden" />
+          <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:8px;">
+            <label class="check-inline">
+              <input type="checkbox" id="chkIncludeAllNotes" />
+              連同已涵蓋的舊筆記也一併自動轉卡
+            </label>
+            <label class="check-inline">
+              <input type="checkbox" id="chkIncludeHal" />
+              納入舊版已封存 HAL 紀錄
+            </label>
+          </div>
+          <div class="port-btns">
+            <button class="btn" id="btnDownloadBundleJs">⬇ 下載最新 <code>flashcards_data.js</code></button>
+            <button class="btn" id="btnDownloadCustomJson">⬇ 下載合併後 <code>flashcards_custom.json</code></button>
+          </div>
+        </div>
+
+        <div class="port-group">
+          <h4>方式 2：一鍵腳本同步（推薦配合 Git 版本控管）</h4>
+          <p>在 <code>learning\</code> 資料夾雙擊 <strong><code>更新學習卡.bat</code></strong>，或在終端機執行 <code>python sync_flashcards.py</code>，自動合併 <code>progress.json</code> ＋ <code>flashcards_custom.json</code> → 覆寫 <code>flashcards_data.js</code>，回到瀏覽器按 <kbd>F5</kbd> 即完成同步。</p>
+        </div>
+
+        <div class="port-group">
+          <h4>目前資料來源狀態</h4>
+          <p id="syncStatusDetail" style="margin-bottom:8px;"></p>
+          <div class="port-btns">
+            <button class="btn btn-rate-again" id="btnClearLiveSync">清除瀏覽器暫存同步（回到 flashcards_data.js）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Custom Card Modal -->
+  <div class="modal-backdrop" id="cardEditorModal" role="dialog" aria-modal="true" aria-labelledby="editorModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="editorModalTitle">＋ 新增自訂學習卡</h3>
+        <button class="btn btn-ghost" data-close="cardEditorModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="cardEditorForm" class="form-grid">
+          <input type="hidden" id="edCardId" />
+          <div class="form-row-2">
+            <div class="field">
+              <label for="edLesson">課題</label>
+              <select id="edLesson" required></select>
+            </div>
+            <div class="field">
+              <label for="edType">類別</label>
+              <select id="edType" required>
+                <option value="core">📘 核心觀念</option>
+                <option value="pitfall">⚠️ 踩過的錯</option>
+                <option value="interview">🎯 面試問答</option>
+              </select>
+            </div>
+          </div>
+          <div class="field hidden" id="edCustomLessonWrap">
+            <label for="edCustomLesson">自訂課題代碼與名稱（例：<code>SPRINT-W02-S02 | Timer 與 PWM</code>）</label>
+            <input type="text" id="edCustomLesson" placeholder="SPRINT-W02-S02 | Timer 週期中斷＋PWM" />
+          </div>
+          <div class="field">
+            <label for="edFront">正面題目（支援 <code>`程式碼`</code>、<code>**粗體**</code>、<code>```c ... ```</code>）</label>
+            <textarea id="edFront" required placeholder="例如：設定 TIM2 產生 1 kHz 中斷時，PSC 與 ARR 怎麼算？為什麼要寫 N - 1？"></textarea>
+          </div>
+          <div class="field">
+            <label for="edHint">提示（選填，翻面前可按 H 偷看）</label>
+            <input type="text" id="edHint" placeholder="例如：APB1 分頻 ≠ 1 時，Timer 時脈自動 ×2 = 72 MHz。" />
+          </div>
+          <div class="field">
+            <label for="edTldr">核心結論（TL;DR）</label>
+            <input type="text" id="edTldr" required placeholder="一句話總結答案重點" />
+          </div>
+          <div class="field">
+            <label for="edBody">詳細解析（支援 Markdown 表格、清單、程式碼區塊）</label>
+            <textarea id="edBody" style="min-height:110px;" required placeholder="- 計算公式：f = 72 MHz / ((PSC + 1) * (ARR + 1))&#10;- 實測驗證：..."></textarea>
+          </div>
+          <div class="form-row-2">
+            <div class="field">
+              <label for="edFollowup">延伸追問／實戰備註（選填）</label>
+              <input type="text" id="edFollowup" placeholder="例如：追問：改 ARR 時為何要開 ARPE preload？" />
+            </div>
+            <div class="field">
+              <label for="edTags">標籤（以逗號分隔）</label>
+              <input type="text" id="edTags" placeholder="TIM2, PSC, ARR, PWM" />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:4px;">
+            <button type="button" class="btn" data-close="cardEditorModal">取消</button>
+            <button type="submit" class="btn btn-primary">💾 儲存卡片</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Modal -->
+  <div class="modal-backdrop" id="statsModal" role="dialog" aria-modal="true" aria-labelledby="statsModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="statsModalTitle">📊 各課題熟練度總覽</h3>
+        <button class="btn btn-ghost" data-close="statsModal">✕</button>
+      </div>
+      <div class="modal-body" id="statsModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Export / Import Modal -->
+  <div class="modal-backdrop" id="portModal" role="dialog" aria-modal="true" aria-labelledby="portModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="portModalTitle">💾 熟練度備份與匯出</h3>
+        <button class="btn btn-ghost" data-close="portModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="port-group">
+          <h4>備份／還原熟練度進度（JSON）</h4>
+          <p>熟練度自動儲存在本機瀏覽器 <code>localStorage</code>。換電腦或清空快取前可匯出備份檔。</p>
+          <div class="port-btns">
+            <button class="btn btn-primary" id="btnExportJson">⬇ 匯出進度 JSON</button>
+            <button class="btn" id="btnImportJson">⬆ 匯入進度 JSON</button>
+            <input type="file" id="importFileInput" accept=".json" class="hidden" />
+          </div>
+        </div>
+        <div class="port-group">
+          <h4>匯出為 Anki 匯入檔（TSV）</h4>
+          <p>將<strong>目前篩選出的卡片</strong>匯出為 UTF-8 Tab 分隔檔（正面／背面／標籤），可直接匯入 Anki 搭配間隔重複使用。</p>
+          <div class="port-btns">
+            <button class="btn" id="btnExportAnki">📥 匯出目前篩選卡組（Anki TSV）</button>
+          </div>
+        </div>
+        <div class="port-group">
+          <h4>重設學習紀錄</h4>
+          <p>清除所有卡片的熟練度標記與今日複習次數（不會刪除你的自訂卡片）。</p>
+          <div class="port-btns">
+            <button class="btn btn-rate-again" id="btnResetProgress">🗑 重設全部熟練度</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- External offline-compatible data bundle (generated by sync_flashcards.py) -->
+  <script src="flashcards_data.js"></script>
+
+  <script>
+    const STORAGE_KEY = "stm32_sprint_flashcards_v1";
+    const THEME_KEY = "stm32_sprint_flashcards_theme";
+    const LIVE_SYNC_KEY = "stm32_sprint_flashcards_live_sync_v1";
+    const USER_CARDS_KEY = "stm32_sprint_flashcards_user_cards_v1";
+
+    const TYPE_META = {
+      core: { label: "核心觀念", cls: "core", icon: "📘" },
+      pitfall: { label: "踩過的錯", cls: "pitfall", icon: "⚠️" },
+      interview: { label: "面試問答", cls: "interview", icon: "🎯" }
+    };
+
+    const STATUS_META = {
+      unseen: { label: "未複習", cls: "st-unseen" },
+      again: { label: "需加強", cls: "st-again" },
+      hard: { label: "模糊", cls: "st-hard" },
+      mastered: { label: "已熟練", cls: "st-mastered" }
+    };
+
+    const PROGRESS_TYPE_MAP = {
+      "面試": "interview",
+      "問題": "pitfall",
+      "解法": "core",
+      "筆記": "core"
+    };
+
+    const TAG_KEYWORDS = [
+      "RCC", "GPIO", "AFIO", "EXTI", "NVIC", "SCB", "SysTick", "FLASH",
+      "TIM", "Timer", "PWM", "ARR", "PSC", "CCR", "USART", "UART", "CLI",
+      "DMA", "I2C", "I²C", "SPI", "ADC", "IWDG", "WWDG", "RTC", "PWR",
+      "HardFault", "CFSR", "HFSR", "Bootloader", "FreeRTOS", "RTOS",
+      "volatile", "static", "const", "struct", "ABI", "AAPCS32",
+      "BSRR", "ODR", "IDR", "CRL", "CRH", "AIRCR", "PRIGROUP", "PRIMASK",
+      "PLL", "HSE", "HSI", "APB1", "APB2", "Wait State", "Linker", "Reset_Handler",
+      "stack overflow", "tail-chaining", "weak", "timeout", "Ring Buffer"
+    ];
+
+    // Runtime dynamic data (rebuilt cleanly whenever bundle / browser sync / custom cards change)
+    let LESSONS = [];
+    let ALL_LESSONS = [];
+    let CARDS = [];
+    let LESSON_MAP = {};
+    let COVERED_ENTRY_IDS = [];
+    let DATA_META = { bundleLoaded: false, bundleGeneratedAt: "", liveSyncedAt: "", liveAutoCount: 0, userCardCount: 0 };
+
+    let store = loadJsonStorage(STORAGE_KEY, { cards: {}, daily: {} });
+    let liveSync = loadJsonStorage(LIVE_SYNC_KEY, null);
+    let userCardsStore = loadJsonStorage(USER_CARDS_KEY, { cards: [], lessons: [] });
+
+    const state = {
+      lesson: "all",
+      type: "all",
+      status: "all",
+      query: "",
+      shuffled: false,
+      mode: "study",
+      deck: [],
+      index: 0,
+      flipped: false,
+      hintOpen: false,
+      sessionDone: false,
+      sessionRated: { again: 0, hard: 0, mastered: 0 },
+      autoNext: true,
+      expandedListIds: new Set()
+    };
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function nowTimestamp() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function loadJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") return parsed;
+        }
+      } catch (e) { /* ignore */ }
+      return fallback;
+    }
+
+    function saveJsonStorage(key, value) {
+      try {
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) { /* ignore */ }
+    }
+
+    function getStatus(cardId) {
+      return (store.cards && store.cards[cardId] && store.cards[cardId].status) || "unseen";
+    }
+
+    function setCardStatus(cardId, status) {
+      if (!store.cards) store.cards = {};
+      if (!store.daily) store.daily = {};
+      const prev = store.cards[cardId] || { reviews: 0 };
+      store.cards[cardId] = {
+        status,
+        reviews: (prev.reviews || 0) + 1,
+        updatedAt: new Date().toISOString()
+      };
+      const tk = todayKey();
+      store.daily[tk] = (store.daily[tk] || 0) + 1;
+      saveJsonStorage(STORAGE_KEY, store);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function inlineMdToHtml(text) {
+      const tokens = [];
+      let s = escapeHtml(String(text));
+      s = s.replace(/`([^`]+)`/g, (_, c) => {
+        const idx = tokens.length;
+        tokens.push(`<code>${c}</code>`);
+        return `@@ICODE_${idx}@@`;
+      });
+      s = s.replace(/\*\*([^*]+)\*\*/g, (_, b) => `<strong>${b}</strong>`);
+      s = s.replace(/@@ICODE_(\d+)@@/g, (_, idx) => tokens[Number(idx)]);
+      return s;
+    }
+
+    function formatInlineMarkdown(text) {
+      const blocks = [];
+      const withPlaceholders = String(text).replace(/```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+        const idx = blocks.length;
+        blocks.push(`<pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`);
+        return `\n\n@@CODEBLOCK_${idx}@@\n\n`;
+      });
+
+      const paragraphs = withPlaceholders
+        .split(/\n{2,}/)
+        .map(chunk => chunk.trim())
+        .filter(Boolean)
+        .map(chunk => {
+          if (/^@@CODEBLOCK_\d+@@$/.test(chunk)) return chunk;
+          const html = inlineMdToHtml(chunk).replace(/\n/g, "<br>");
+          return `<p>${html}</p>`;
+        });
+
+      return paragraphs.join("").replace(/@@CODEBLOCK_(\d+)@@/g, (_, idx) => blocks[Number(idx)]);
+    }
+
+    // Full Markdown -> HTML converter (mirrors sync_flashcards.py for browser-side progress.json sync & custom cards)
+    function markdownToHtml(mdText) {
+      const lines = String(mdText || "").split(/\r?\n/);
+      const out = [];
+      let i = 0;
+      const n = lines.length;
+
+      const isTableSep = line => {
+        const s = line.trim();
+        return Boolean(s) && s.includes("|") && /^\|?[\s:\-|]+\|?$/.test(s) && s.includes("-");
+      };
+      const splitTableRow = line => {
+        let s = line.trim();
+        if (s.startsWith("|")) s = s.slice(1);
+        if (s.endsWith("|")) s = s.slice(0, -1);
+        s = s.replace(/\\\|/g, "@@PIPE@@");
+        return s.split("|").map(c => c.replace(/@@PIPE@@/g, "|").trim());
+      };
+
+      while (i < n) {
+        const line = lines[i];
+        const stripped = line.trim();
+        if (!stripped || stripped === "---") { i++; continue; }
+
+        if (stripped.startsWith("```")) {
+          const codeLines = [];
+          i++;
+          while (i < n && !lines[i].trim().startsWith("```")) { codeLines.push(lines[i]); i++; }
+          if (i < n) i++;
+          out.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
+          continue;
+        }
+
+        if (stripped.includes("|") && i + 1 < n && isTableSep(lines[i + 1])) {
+          const headers = splitTableRow(lines[i]);
+          i += 2;
+          const rows = [];
+          while (i < n && lines[i].trim() && lines[i].includes("|")) {
+            rows.push(splitTableRow(lines[i]));
+            i++;
+          }
+          const th = headers.map(h => `<th>${inlineMdToHtml(h)}</th>`).join("");
+          const trs = rows.map(r => {
+            while (r.length < headers.length) r.push("");
+            return `<tr>${r.slice(0, headers.length).map(c => `<td>${inlineMdToHtml(c)}</td>`).join("")}</tr>`;
+          }).join("");
+          out.push(`<table><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table>`);
+          continue;
+        }
+
+        if (stripped.startsWith(">")) {
+          const qLines = [];
+          while (i < n && lines[i].trim().startsWith(">")) {
+            qLines.push(lines[i].trim().replace(/^>\s?/, ""));
+            i++;
+          }
+          out.push(`<blockquote>${qLines.map(inlineMdToHtml).join("<br>")}</blockquote>`);
+          continue;
+        }
+
+        const mh = stripped.match(/^#{1,4}\s+(.+)$/);
+        if (mh) {
+          out.push(`<p><strong>${inlineMdToHtml(mh[1])}</strong></p>`);
+          i++;
+          continue;
+        }
+
+        if (/^[-*・•]\s+/.test(stripped)) {
+          const items = [];
+          while (i < n && /^\s*[-*・•]\s+/.test(lines[i])) {
+            items.push(`<li>${inlineMdToHtml(lines[i].replace(/^\s*[-*・•]\s+/, "").trim())}</li>`);
+            i++;
+          }
+          out.push(`<ul>${items.join("")}</ul>`);
+          continue;
+        }
+
+        if (/^\d+\.\s+/.test(stripped)) {
+          const items = [];
+          while (i < n && /^\s*\d+\.\s+/.test(lines[i])) {
+            items.push(`<li>${inlineMdToHtml(lines[i].replace(/^\s*\d+\.\s+/, "").trim())}</li>`);
+            i++;
+          }
+          out.push(`<ol>${items.join("")}</ol>`);
+          continue;
+        }
+
+        const pLines = [];
+        while (i < n) {
+          const cur = lines[i].trim();
+          if (
+            !cur || cur === "---" || cur.startsWith("```") || cur.startsWith(">") ||
+            /^#{1,4}\s+/.test(cur) || /^[-*・•]\s+/.test(cur) || /^\d+\.\s+/.test(cur) ||
+            (cur.includes("|") && i + 1 < n && isTableSep(lines[i + 1]))
+          ) break;
+          pLines.push(cur);
+          i++;
+        }
+        if (pLines.length) out.push(`<p>${pLines.map(inlineMdToHtml).join("<br>")}</p>`);
+      }
+      return out.join("\n");
+    }
+
+    function wrapTables(html) {
+      return String(html || "").replace(/<table[\s\S]*?<\/table>/g, m => `<div class="table-wrap">${m}</div>`);
+    }
+
+    function stripHtml(html) {
+      const tmp = document.createElement("div");
+      tmp.innerHTML = html || "";
+      return (tmp.textContent || tmp.innerText || "").trim();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // Parse progress.json directly in the browser (mirrors sync_flashcards.py)
+    function extractTags(task, text, entryType) {
+      const tags = [];
+      const topic = (task.topic || "").trim();
+      if (topic) tags.push(topic);
+      const low = text.toLowerCase();
+      for (const kw of TAG_KEYWORDS) {
+        if (low.includes(kw.toLowerCase()) && !tags.includes(kw)) tags.push(kw);
+        if (tags.length >= 5) break;
+      }
+      if (entryType === "面試" && !tags.includes("面試")) tags.push("面試");
+      if (!tags.length) tags.push(entryType);
+      return tags.slice(0, 5);
+    }
+
+    function parseProgressEntryToCard(task, entry) {
+      const etype = entry.type || "";
+      if (!PROGRESS_TYPE_MAP[etype]) return null;
+      const raw = (entry.text || "").trim();
+      if (raw.length < 15) return null;
+
+      const lines = raw.split(/\r?\n/);
+      const firstIdx = lines.findIndex(l => l.trim().length > 0);
+      if (firstIdx < 0) return null;
+
+      const titleLine = lines[firstIdx].trim();
+      const restLines = lines.slice(firstIdx + 1);
+
+      let cleanTitle = titleLine
+        .replace(/^【[^】]+】\s*/, "")
+        .replace(/^標題[：:]\s*/, "");
+      if (cleanTitle.startsWith("**") && cleanTitle.endsWith("**") && cleanTitle.length > 4) {
+        cleanTitle = cleanTitle.slice(2, -2).trim();
+      }
+
+      let tldr = "";
+      let bodyStart = 0;
+      for (let i = 0; i < restLines.length; i++) {
+        const s = restLines[i].trim();
+        if (!s) continue;
+        if (s.startsWith("**") && s.endsWith("**") && s.length > 4 && !s.startsWith("**1.")) {
+          tldr = s.slice(2, -2).trim();
+          bodyStart = i + 1;
+        } else {
+          bodyStart = i;
+        }
+        break;
+      }
+
+      let followup = "";
+      const filteredBodyLines = [];
+      for (const l of restLines.slice(bodyStart)) {
+        if (/^可能的追問[：:]/.test(l.trim())) followup = l.trim();
+        else filteredBodyLines.push(l);
+      }
+
+      const bodyMd = filteredBodyLines.join("\n").trim();
+      if (!tldr) {
+        const firstLine = filteredBodyLines
+          .map(l => l.trim())
+          .find(s => s && !s.startsWith("|") && !s.startsWith("```"));
+        tldr = firstLine ? firstLine.replace(/^[-*・•]\s+/, "").slice(0, 140) : cleanTitle;
+      }
+
+      const bodyHtml = bodyMd ? markdownToHtml(bodyMd) : `<p>${inlineMdToHtml(tldr)}</p>`;
+      const isQ = cleanTitle.endsWith("？") || cleanTitle.endsWith("?");
+      const cardType = PROGRESS_TYPE_MAP[etype];
+      let front = cleanTitle;
+      let hint = "嘗試用自己的話口述核心機制與關鍵暫存器／條件。";
+
+      if (etype === "面試") {
+        front = `【面試題】${cleanTitle}`;
+        hint = "先用一句話說出核心結論，再補上硬體原理、實測數據或比較表。";
+      } else if (etype === "問題") {
+        front = isQ ? `【踩過的錯】${cleanTitle}` : `【踩過的錯】${cleanTitle} — 錯在哪裡？正確觀念或修法是什麼？`;
+        hint = "回想當時踩坑的現象、根本原因，以及正確的寫法或排查步驟。";
+      } else if (etype === "解法") {
+        front = isQ ? `【實作解法】${cleanTitle}` : `【實作解法】${cleanTitle} — 為什麼這樣做？關鍵步驟與設定順序是什麼？`;
+        hint = "列出涉及的暫存器、設定順序與背後的硬體原因。";
+      } else {
+        front = isQ ? cleanTitle : `${cleanTitle} — 核心原理與重點整理是什麼？`;
+      }
+
+      if (!followup) {
+        followup = `自動同步自 ${task.id}（${entry.time || ""} · [${etype}]），原文可點擊右下角筆記連結查看。`;
+      }
+
+      const eid = entry.id || `b${Math.abs(raw.length * 31 + titleLine.charCodeAt(0))}`;
+      return {
+        id: `AUTO-${eid}`,
+        lesson: task.id,
+        type: cardType,
+        tags: extractTags(task, raw, etype),
+        front,
+        hint,
+        tldr,
+        body: bodyHtml,
+        followup,
+        source: `notes/${task.id}.md`,
+        origin: "auto",
+        entryId: eid,
+        createdAt: entry.time || ""
+      };
+    }
+
+    function makeLessonMeta(task) {
+      const tid = task.id;
+      return {
+        id: tid,
+        short: tid.startsWith("SPRINT-") ? tid.replace("SPRINT-", "") : tid,
+        title: task.title || tid,
+        stage: task.stage || (task.plan !== "SPRINT" ? "舊紀錄 (HAL)" : "其他"),
+        topic: task.topic || "",
+        status: task.status || "未開始",
+        order: typeof task.order === "number" ? task.order : 999
+      };
+    }
+
+    function applyProgressJsonInBrowser(progData, opts = {}) {
+      const includeAll = Boolean(opts.includeAll);
+      const includeHal = Boolean(opts.includeHal);
+      const coveredSet = new Set(COVERED_ENTRY_IDS);
+
+      const tasks = (progData.tasks || [])
+        .filter(t => t.plan === "SPRINT" || includeHal)
+        .sort((a, b) => ((a.order ?? 999) - (b.order ?? 999)) || a.id.localeCompare(b.id));
+
+      const autoCards = [];
+      let latestTime = "";
+      for (const t of tasks) {
+        for (const e of (t.entries || [])) {
+          if (e.time && e.time > latestTime) latestTime = e.time;
+          if (!includeAll && e.id && coveredSet.has(e.id)) continue;
+          const card = parseProgressEntryToCard(t, e);
+          if (card) autoCards.push(card);
+        }
+      }
+
+      const allLessons = tasks.filter(t => !t.merged_into).map(makeLessonMeta);
+      liveSync = {
+        syncedAt: nowTimestamp(),
+        progressLatestEntry: latestTime,
+        includeAll,
+        includeHal,
+        allLessons,
+        autoCards
+      };
+      saveJsonStorage(LIVE_SYNC_KEY, liveSync);
+      composeRuntimeData();
+      rebuildDeck();
+      return { autoCount: autoCards.length, totalLessons: LESSONS.length, totalCards: CARDS.length };
+    }
+
+    // Combine base bundle (flashcards_data.js) + live browser progress.json overlay + user custom cards
+    function composeRuntimeData() {
+      const bundle = window.FLASHCARDS_BUNDLE || null;
+      const bundleLoaded = Boolean(bundle && Array.isArray(bundle.cards));
+
+      // If flashcards_data.js was regenerated AFTER an older browser sync, clear stale live overlay
+      if (bundleLoaded && liveSync && liveSync.syncedAt && bundle.generatedAt && bundle.generatedAt > liveSync.syncedAt) {
+        liveSync = null;
+        saveJsonStorage(LIVE_SYNC_KEY, null);
+      }
+
+      COVERED_ENTRY_IDS = (bundle && bundle.coveredEntryIds) || [];
+      const baseCards = bundleLoaded ? bundle.cards.slice() : [];
+      const curatedCards = baseCards.filter(c => c.origin !== "auto");
+      const bundleAutoCards = baseCards.filter(c => c.origin === "auto");
+
+      const activeAutoCards = liveSync ? (liveSync.autoCards || []) : bundleAutoCards;
+      const userCards = (userCardsStore && Array.isArray(userCardsStore.cards)) ? userCardsStore.cards : [];
+
+      // Merge deduplicated by id (priority: user > curated > auto)
+      const cardById = new Map();
+      for (const c of curatedCards) cardById.set(c.id, c);
+      for (const c of activeAutoCards) {
+        if (!cardById.has(c.id)) cardById.set(c.id, c);
+      }
+      for (const c of userCards) cardById.set(c.id, { ...c, origin: "user" });
+
+      const combinedCards = Array.from(cardById.values());
+
+      // Assemble lesson catalog
+      const catalogMap = new Map();
+      const baseAllLessons = (liveSync && liveSync.allLessons) || (bundle && bundle.allLessons) || (bundle && bundle.lessons) || [];
+      for (const l of baseAllLessons) catalogMap.set(l.id, l);
+      for (const l of ((userCardsStore && userCardsStore.lessons) || [])) {
+        if (!catalogMap.has(l.id)) catalogMap.set(l.id, l);
+      }
+
+      const usedLessonIds = new Set(combinedCards.map(c => c.lesson));
+      for (const lid of usedLessonIds) {
+        if (!catalogMap.has(lid)) {
+          catalogMap.set(lid, {
+            id: lid,
+            short: lid.replace(/^SPRINT-/, ""),
+            title: lid,
+            stage: "自訂",
+            topic: "",
+            status: "自訂",
+            order: 9999
+          });
+        }
+      }
+
+      ALL_LESSONS = Array.from(catalogMap.values()).sort((a, b) => ((a.order ?? 999) - (b.order ?? 999)) || a.id.localeCompare(b.id));
+      LESSONS = ALL_LESSONS.filter(l => usedLessonIds.has(l.id));
+      LESSON_MAP = Object.fromEntries(ALL_LESSONS.map(l => [l.id, l]));
+
+      const orderIdx = Object.fromEntries(LESSONS.map((l, idx) => [l.id, idx]));
+      combinedCards.sort((a, b) => (orderIdx[a.lesson] ?? 9999) - (orderIdx[b.lesson] ?? 9999));
+      CARDS = combinedCards;
+
+      DATA_META = {
+        bundleLoaded,
+        bundleGeneratedAt: (bundle && bundle.generatedAt) || "",
+        progressLatestEntry: (liveSync && liveSync.progressLatestEntry) || (bundle && bundle.progressLatestEntry) || "",
+        curatedCount: curatedCards.length,
+        autoCount: activeAutoCards.length,
+        userCardCount: userCards.length,
+        liveSyncedAt: (liveSync && liveSync.syncedAt) || ""
+      };
+
+      // If selected lesson no longer exists, reset to all
+      if (state.lesson !== "all" && !LESSONS.some(l => l.id === state.lesson)) {
+        state.lesson = "all";
+      }
+
+      renderBrandAndBanner();
+    }
+
+    function renderBrandAndBanner() {
+      const sub = document.getElementById("brandSubtitle");
+      if (LESSONS.length > 0) {
+        const range = LESSONS.length === 1
+          ? LESSONS[0].short
+          : `${LESSONS[0].short} ～ ${LESSONS[LESSONS.length - 1].short}`;
+        const parts = [`涵蓋 ${range}（${LESSONS.length} 課）`, `共 ${CARDS.length} 張卡`];
+        if (DATA_META.autoCount > 0) parts.push(`含 ${DATA_META.autoCount} 張自動同步`);
+        if (DATA_META.userCardCount > 0) parts.push(`含 ${DATA_META.userCardCount} 張自訂`);
+        sub.textContent = parts.join(" · ");
+      } else {
+        sub.textContent = "尚未載入卡片資料 — 請點擊「套用新資料」或拖曳 progress.json";
+      }
+
+      const banner = document.getElementById("syncBanner");
+      if (!DATA_META.bundleLoaded && !liveSync && DATA_META.userCardCount === 0) {
+        banner.className = "sync-banner warn";
+        banner.innerHTML = `
+          <span>⚠️ 找不到同目錄的 <code>flashcards_data.js</code>。請執行 <code>更新學習卡.bat</code>，或直接拖曳 <code>progress.json</code> 到此視窗載入！</span>
+          <button class="btn btn-primary" id="btnBannerSync">載入 progress.json</button>`;
+        document.getElementById("btnBannerSync").onclick = openSyncModal;
+      } else if (liveSync) {
+        banner.className = "sync-banner";
+        banner.innerHTML = `
+          <span>✨ 已於 <code>${escapeHtml(liveSync.syncedAt)}</code> 直接套用瀏覽器載入的 <code>progress.json</code>（新增自動同步卡 ${DATA_META.autoCount} 張）。若要寫回實體檔，可下載 <code>flashcards_data.js</code> 或執行 <code>更新學習卡.bat</code>。</span>
+          <button class="btn" id="btnBannerManage">管理同步</button>`;
+        document.getElementById("btnBannerManage").onclick = openSyncModal;
+      } else {
+        banner.className = "sync-banner hidden";
+        banner.innerHTML = "";
+      }
+    }
+
+    // Filtering & Deck Building
+    function matchesFilters(card) {
+      if (state.lesson !== "all" && card.lesson !== state.lesson) return false;
+      if (state.type !== "all" && card.type !== state.type) return false;
+      const st = getStatus(card.id);
+      if (state.status === "todo" && st === "mastered") return false;
+      if (state.status !== "all" && state.status !== "todo" && st !== state.status) return false;
+      if (state.query) {
+        const q = state.query.toLowerCase();
+        const lObj = LESSON_MAP[card.lesson] || { title: "" };
+        const hay = [
+          card.id,
+          card.lesson,
+          lObj.title,
+          card.front,
+          card.tldr,
+          card.hint,
+          card.followup,
+          (card.tags || []).join(" "),
+          stripHtml(card.body)
+        ].join(" ").toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }
+
+    function shuffleArray(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function rebuildDeck(preserveCardId = null) {
+      let filtered = CARDS.filter(matchesFilters);
+      if (state.shuffled) filtered = shuffleArray(filtered);
+      state.deck = filtered;
+      state.sessionDone = false;
+      state.sessionRated = { again: 0, hard: 0, mastered: 0 };
+      state.flipped = false;
+      state.hintOpen = false;
+      if (preserveCardId) {
+        const found = state.deck.findIndex(c => c.id === preserveCardId);
+        state.index = found >= 0 ? found : 0;
+      } else {
+        state.index = 0;
+      }
+      renderAll();
+    }
+
+    function renderStats() {
+      const counts = { mastered: 0, hard: 0, again: 0, unseen: 0 };
+      for (const c of CARDS) counts[getStatus(c.id)]++;
+      const total = CARDS.length || 1;
+      const pct = CARDS.length ? Math.round((counts.mastered / CARDS.length) * 100) : 0;
+
+      document.getElementById("statsMetrics").innerHTML = `
+        <span class="metric"><span class="dot dot-mastered"></span>已熟練 <strong>${counts.mastered}</strong> / ${CARDS.length} (${pct}%)</span>
+        <span class="metric"><span class="dot dot-hard"></span>模糊 <strong>${counts.hard}</strong></span>
+        <span class="metric"><span class="dot dot-again"></span>需加強 <strong>${counts.again}</strong></span>
+        <span class="metric"><span class="dot dot-unseen"></span>未複習 <strong>${counts.unseen}</strong></span>
+      `;
+      const todayCnt = (store.daily && store.daily[todayKey()]) || 0;
+      document.getElementById("todayReviews").innerHTML = `今日複習 <strong>${todayCnt}</strong> 次`;
+
+      document.getElementById("overallProgressBar").innerHTML = `
+        <div class="pb-seg pb-mastered" style="width:${(counts.mastered / total) * 100}%"></div>
+        <div class="pb-seg pb-hard" style="width:${(counts.hard / total) * 100}%"></div>
+        <div class="pb-seg pb-again" style="width:${(counts.again / total) * 100}%"></div>
+      `;
+    }
+
+    function renderFilters() {
+      const lessonRow = document.getElementById("lessonPills");
+      const allBtn = `<button class="pill ${state.lesson === "all" ? "active" : ""}" data-lesson="all">全部課題 <span class="cnt">${CARDS.length}</span></button>`;
+      const lessonBtns = LESSONS.map(l => {
+        const list = CARDS.filter(c => c.lesson === l.id);
+        const done = list.filter(c => getStatus(c.id) === "mastered").length;
+        return `<button class="pill ${state.lesson === l.id ? "active" : ""}" data-lesson="${escapeHtml(l.id)}">${escapeHtml(l.short)} ${escapeHtml(l.title)} <span class="cnt">${done}/${list.length}</span></button>`;
+      }).join("");
+      lessonRow.innerHTML = allBtn + lessonBtns;
+
+      const typeRow = document.getElementById("typePills");
+      const basePool = CARDS.filter(c => state.lesson === "all" || c.lesson === state.lesson);
+      const types = [
+        { id: "all", label: "全部類別", cls: "" },
+        { id: "core", label: "📘 核心觀念", cls: "type-core" },
+        { id: "pitfall", label: "⚠️ 踩過的錯", cls: "type-pitfall" },
+        { id: "interview", label: "🎯 面試問答", cls: "type-interview" }
+      ];
+      typeRow.innerHTML = types.map(t => {
+        const cnt = t.id === "all" ? basePool.length : basePool.filter(c => c.type === t.id).length;
+        return `<button class="pill ${t.cls} ${state.type === t.id ? "active" : ""}" data-type="${t.id}">${t.label} <span class="cnt">${cnt}</span></button>`;
+      }).join("");
+
+      const btnShuffle = document.getElementById("btnShuffle");
+      btnShuffle.classList.toggle("btn-active", state.shuffled);
+      btnShuffle.textContent = state.shuffled ? "🔀 已洗牌" : "🔀 洗牌";
+    }
+
+    function originBadgeHtml(card) {
+      if (card.origin === "auto") return `<span class="badge badge-auto">✨ 自動同步</span>`;
+      if (card.origin === "user") return `<span class="badge badge-user">✏️ 自訂卡</span>`;
+      return "";
+    }
+
+    function renderStudy() {
+      const container = document.getElementById("cardContainer");
+      const dock = document.getElementById("actionDock");
+      const counter = document.getElementById("deckCounter");
+
+      if (state.deck.length === 0) {
+        counter.textContent = "符合條件：0 張";
+        dock.classList.add("hidden");
+        container.innerHTML = `
+          <div class="state-card">
+            <h2>找不到符合條件的學習卡</h2>
+            <p>${CARDS.length === 0 ? "目前尚未載入卡片資料，請點擊上方「套用新資料」或拖曳 progress.json。" : "目前篩選條件下沒有卡片，試試清除搜尋字詞或切換熟練度篩選。"}</p>
+            <div class="state-actions">
+              ${CARDS.length === 0
+                ? `<button class="btn btn-primary" id="btnEmptySync">🔄 套用新資料</button>`
+                : `<button class="btn btn-primary" id="btnClearFilters">重設全部篩選</button>`}
+            </div>
+          </div>`;
+        const btnClear = document.getElementById("btnClearFilters");
+        if (btnClear) btnClear.onclick = resetFilters;
+        const btnES = document.getElementById("btnEmptySync");
+        if (btnES) btnES.onclick = openSyncModal;
+        return;
+      }
+
+      if (state.sessionDone) {
+        counter.textContent = `本輪已完成（共 ${state.deck.length} 張）`;
+        dock.classList.add("hidden");
+        const unmasteredCount = state.deck.filter(c => getStatus(c.id) !== "mastered").length;
+        container.innerHTML = `
+          <div class="state-card">
+            <h2>🎉 本輪複習完成！</h2>
+            <p>這輪共檢視 ${state.deck.length} 張卡：已熟練 <strong>${state.sessionRated.mastered}</strong> · 模糊 <strong>${state.sessionRated.hard}</strong> · 需加強 <strong>${state.sessionRated.again}</strong></p>
+            <div class="state-actions">
+              ${unmasteredCount > 0 ? `<button class="btn btn-primary" id="btnReviewTodo">只複習未熟練（${unmasteredCount} 張）</button>` : ""}
+              <button class="btn" id="btnRestartRound">🔄 再走一輪</button>
+              <button class="btn" id="btnShuffleRestart">🔀 洗牌重練</button>
+            </div>
+          </div>`;
+        const btnTodo = document.getElementById("btnReviewTodo");
+        if (btnTodo) btnTodo.onclick = () => {
+          state.status = "todo";
+          document.getElementById("statusFilter").value = "todo";
+          rebuildDeck();
+        };
+        document.getElementById("btnRestartRound").onclick = () => rebuildDeck();
+        document.getElementById("btnShuffleRestart").onclick = () => {
+          state.shuffled = true;
+          rebuildDeck();
+        };
+        return;
+      }
+
+      dock.classList.remove("hidden");
+      const card = state.deck[state.index];
+      const lesson = LESSON_MAP[card.lesson] || { short: card.lesson, title: "" };
+      const tMeta = TYPE_META[card.type] || TYPE_META.core;
+      const st = getStatus(card.id);
+      const sMeta = STATUS_META[st];
+
+      counter.textContent = `第 ${state.index + 1} / ${state.deck.length} 張`;
+
+      let innerHtml = `
+        <div class="flashcard" id="activeCard">
+          <div class="card-accent-bar accent-${tMeta.cls}"></div>
+          <div class="card-head">
+            <div class="card-badges">
+              <span class="badge badge-id">${escapeHtml(card.id)}</span>
+              <span class="badge badge-lesson">${escapeHtml(lesson.short)} · ${escapeHtml(lesson.title)}</span>
+              <span class="badge badge-${tMeta.cls}">${tMeta.icon} ${tMeta.label}</span>
+              ${originBadgeHtml(card)}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              ${card.origin === "user" ? `<button class="btn btn-ghost" style="padding:2px 7px;font-size:12px;" id="btnEditActiveCard" title="編輯自訂卡">✏️</button>` : ""}
+              <span class="badge-status ${sMeta.cls}">${sMeta.label}</span>
+            </div>
+          </div>`;
+
+      if (!state.flipped) {
+        innerHtml += `
+          <div class="card-front" id="cardFrontClick">
+            <div class="side-label">QUESTION · 題目</div>
+            <div class="question-text">${formatInlineMarkdown(card.front)}</div>
+            <div class="hint-box ${state.hintOpen ? "visible" : ""}" id="hintBox">
+              <strong>💡 提示：</strong>${formatInlineMarkdown(card.hint || "試著回想關鍵暫存器與原因。").replace(/^<p>|<\/p>$/g, "")}
+            </div>
+            <div class="front-tap-hint">
+              <span>先在腦中組織答案或口述一次，再翻面核對</span>
+              <span>按 <kbd>Space</kbd> 或點擊卡片翻面</span>
+            </div>
+          </div>`;
+      } else {
+        innerHtml += `
+          <div class="card-back">
+            <div class="question-recap"><strong>題目：</strong>${inlineMdToHtml(card.front.split("\n")[0])}</div>
+            <div class="tldr-box tldr-${tMeta.cls}">
+              <div class="tldr-label">核心結論 · TL;DR</div>
+              <div>${formatInlineMarkdown(card.tldr).replace(/^<p>|<\/p>$/g, "")}</div>
+            </div>
+            <div class="answer-body">${wrapTables(card.body)}</div>
+            ${card.followup ? `<div class="followup-box"><strong>🔎 延伸與實戰備註：</strong>${formatInlineMarkdown(card.followup).replace(/^<p>|<\/p>$/g, "")}</div>` : ""}
+            <div class="card-footer-meta">
+              <div class="tag-list">${(card.tags || []).map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join("")}</div>
+              ${card.source ? `<a class="source-link" href="${escapeHtml(card.source)}" target="_blank" title="開啟對應學習筆記">📄 ${escapeHtml(card.source)}</a>` : ""}
+            </div>
+          </div>`;
+      }
+      innerHtml += `</div>`;
+      container.innerHTML = innerHtml;
+
+      const editBtn = document.getElementById("btnEditActiveCard");
+      if (editBtn) editBtn.onclick = () => openCardEditor(card);
+
+      if (!state.flipped) {
+        document.getElementById("cardFrontClick").addEventListener("click", (e) => {
+          if (e.target.closest("a, button, pre, code")) return;
+          if (window.getSelection && window.getSelection().toString().length > 0) return;
+          flipCard();
+        });
+      }
+
+      document.getElementById("btnPrev").disabled = state.index === 0;
+      document.getElementById("btnNext").disabled = false;
+      document.getElementById("btnNext").textContent =
+        state.index === state.deck.length - 1 ? "完成本輪 →" : "下一張 →";
+
+      const dockCenter = document.getElementById("dockCenter");
+      if (!state.flipped) {
+        dockCenter.innerHTML = `
+          <button class="btn" id="btnHint">${state.hintOpen ? "🙈 隱藏提示" : "💡 提示"} <kbd>H</kbd></button>
+          <button class="btn btn-primary btn-flip-big" id="btnFlip">翻開答案 <kbd>Space</kbd></button>
+        `;
+        document.getElementById("btnHint").onclick = toggleHint;
+        document.getElementById("btnFlip").onclick = flipCard;
+      } else {
+        dockCenter.innerHTML = `
+          <button class="btn btn-rate btn-rate-again" data-rate="again">✕ 需加強 <kbd>1</kbd></button>
+          <button class="btn btn-rate btn-rate-hard" data-rate="hard">△ 模糊 <kbd>2</kbd></button>
+          <button class="btn btn-rate btn-rate-mastered" data-rate="mastered">✓ 已熟練 <kbd>3</kbd></button>
+          <button class="btn btn-ghost" id="btnFlipBack" title="翻回正面 (Space)">↩ 回題目</button>
+        `;
+        dockCenter.querySelectorAll("[data-rate]").forEach(btn => {
+          btn.onclick = () => rateCurrent(btn.dataset.rate);
+        });
+        document.getElementById("btnFlipBack").onclick = flipCard;
+      }
+    }
+
+    let flipping = false;
+    function flipCard() {
+      if (flipping || state.deck.length === 0 || state.sessionDone) return;
+      const cardEl = document.getElementById("activeCard");
+      if (!cardEl) return;
+      flipping = true;
+      cardEl.classList.add("flip-out");
+      setTimeout(() => {
+        state.flipped = !state.flipped;
+        renderStudy();
+        const newCardEl = document.getElementById("activeCard");
+        if (newCardEl) {
+          newCardEl.classList.add("flip-in-start");
+          void newCardEl.offsetWidth;
+          newCardEl.classList.remove("flip-in-start");
+        }
+        setTimeout(() => { flipping = false; }, 140);
+      }, 125);
+    }
+
+    function toggleHint() {
+      if (state.flipped) return;
+      state.hintOpen = !state.hintOpen;
+      const box = document.getElementById("hintBox");
+      const btn = document.getElementById("btnHint");
+      if (box) box.classList.toggle("visible", state.hintOpen);
+      if (btn) btn.innerHTML = `${state.hintOpen ? "🙈 隱藏提示" : "💡 提示"} <kbd>H</kbd>`;
+    }
+
+    function rateCurrent(status) {
+      const card = state.deck[state.index];
+      if (!card) return;
+      setCardStatus(card.id, status);
+      state.sessionRated[status] = (state.sessionRated[status] || 0) + 1;
+      renderStats();
+      renderFilters();
+      if (state.autoNext) {
+        goNext();
+      } else {
+        renderStudy();
+        showToast(`已標記為「${STATUS_META[status].label}」`);
+      }
+    }
+
+    function goPrev() {
+      if (state.deck.length === 0) return;
+      if (state.sessionDone) {
+        state.sessionDone = false;
+        state.index = state.deck.length - 1;
+      } else if (state.index > 0) {
+        state.index--;
+      } else {
+        return;
+      }
+      state.flipped = false;
+      state.hintOpen = false;
+      renderStudy();
+    }
+
+    function goNext() {
+      if (state.deck.length === 0 || state.sessionDone) return;
+      if (state.index < state.deck.length - 1) {
+        state.index++;
+        state.flipped = false;
+        state.hintOpen = false;
+      } else {
+        state.sessionDone = true;
+      }
+      renderStudy();
+    }
+
+    function renderList() {
+      const el = document.getElementById("listView");
+      if (state.deck.length === 0) {
+        el.innerHTML = `
+          <div class="state-card">
+            <h2>找不到符合條件的學習卡</h2>
+            <p>請調整課題、類別、熟練度或搜尋關鍵字。</p>
+            <div class="state-actions">
+              <button class="btn btn-primary" id="btnClearFiltersList">重設全部篩選</button>
+            </div>
+          </div>`;
+        document.getElementById("btnClearFiltersList").onclick = resetFilters;
+        return;
+      }
+
+      el.innerHTML = state.deck.map((card, idx) => {
+        const lesson = LESSON_MAP[card.lesson] || { short: card.lesson };
+        const tMeta = TYPE_META[card.type] || TYPE_META.core;
+        const st = getStatus(card.id);
+        const sMeta = STATUS_META[st];
+        const isOpen = state.expandedListIds.has(card.id);
+        return `
+          <article class="list-item ${isOpen ? "open" : ""}" data-id="${escapeHtml(card.id)}">
+            <button class="list-summary" data-toggle="${escapeHtml(card.id)}" aria-expanded="${isOpen}">
+              <div class="list-summary-main">
+                <div class="list-summary-top">
+                  <span class="badge badge-id">${escapeHtml(card.id)}</span>
+                  <span class="badge badge-lesson">${escapeHtml(lesson.short)}</span>
+                  <span class="badge badge-${tMeta.cls}">${tMeta.icon} ${tMeta.label}</span>
+                  ${originBadgeHtml(card)}
+                  <span class="badge-status ${sMeta.cls}">${sMeta.label}</span>
+                </div>
+                <div class="list-q">${inlineMdToHtml(card.front.replace(/\n```[\s\S]*?```/g, " [程式碼]").replace(/\n+/g, " "))}</div>
+              </div>
+              <span class="list-chevron">▼</span>
+            </button>
+            <div class="list-detail">
+              <div class="list-detail-inner">
+                <div class="tldr-box tldr-${tMeta.cls}">
+                  <div class="tldr-label">核心結論 · TL;DR</div>
+                  <div>${formatInlineMarkdown(card.tldr).replace(/^<p>|<\/p>$/g, "")}</div>
+                </div>
+                <div class="answer-body">${wrapTables(card.body)}</div>
+                ${card.followup ? `<div class="followup-box"><strong>🔎 延伸與實戰備註：</strong>${formatInlineMarkdown(card.followup).replace(/^<p>|<\/p>$/g, "")}</div>` : ""}
+                <div class="list-detail-actions">
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    <button class="btn btn-rate-again" data-list-rate="${escapeHtml(card.id)}:again">✕ 需加強</button>
+                    <button class="btn btn-rate-hard" data-list-rate="${escapeHtml(card.id)}:hard">△ 模糊</button>
+                    <button class="btn btn-rate-mastered" data-list-rate="${escapeHtml(card.id)}:mastered">✓ 已熟練</button>
+                  </div>
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                    ${card.origin === "user" ? `<button class="btn" data-edit-user="${escapeHtml(card.id)}">✏️ 編輯</button><button class="btn btn-rate-again" data-del-user="${escapeHtml(card.id)}">🗑 刪除</button>` : ""}
+                    <button class="btn" data-jump-study="${idx}">🃏 在翻卡模式練習</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderStats();
+      renderFilters();
+      const studyView = document.getElementById("studyView");
+      const listView = document.getElementById("listView");
+      if (state.mode === "study") {
+        studyView.classList.remove("hidden");
+        listView.classList.add("hidden");
+        renderStudy();
+      } else {
+        studyView.classList.add("hidden");
+        listView.classList.remove("hidden");
+        renderList();
+      }
+    }
+
+    function resetFilters() {
+      state.lesson = "all";
+      state.type = "all";
+      state.status = "all";
+      state.query = "";
+      document.getElementById("statusFilter").value = "all";
+      document.getElementById("searchInput").value = "";
+      document.getElementById("searchClear").classList.remove("visible");
+      rebuildDeck();
+    }
+
+    // Sync Modal
+    function openSyncModal() {
+      const detail = document.getElementById("syncStatusDetail");
+      const lines = [
+        `• <code>flashcards_data.js</code>：${DATA_META.bundleLoaded ? `已載入（更新時間 ${escapeHtml(DATA_META.bundleGeneratedAt || "未知")}）` : "未載入"}`,
+        `• 精選卡：<strong>${DATA_META.curatedCount}</strong> 張 · 自動同步新卡：<strong>${DATA_META.autoCount}</strong> 張 · 網頁自訂卡：<strong>${DATA_META.userCardCount}</strong> 張`,
+        DATA_META.liveSyncedAt ? `• 瀏覽器即時套用時間：<code>${escapeHtml(liveSync.syncedAt)}</code>` : "• 瀏覽器即時暫存：無（目前使用 <code>flashcards_data.js</code>）"
+      ];
+      detail.innerHTML = lines.join("<br>");
+      document.getElementById("btnClearLiveSync").disabled = !liveSync;
+      document.getElementById("syncModal").classList.add("open");
+    }
+
+    function handleSyncFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          // Detect whether it's progress.json (has tasks[]) or flashcards_custom.json (has cards[])
+          if (data && Array.isArray(data.tasks)) {
+            const opts = {
+              includeAll: document.getElementById("chkIncludeAllNotes").checked,
+              includeHal: document.getElementById("chkIncludeHal").checked
+            };
+            const res = applyProgressJsonInBrowser(data, opts);
+            closeModal("syncModal");
+            showToast(`✅ 套用成功！共 ${res.totalCards} 張卡（自動同步 ${res.autoCount} 張，${res.totalLessons} 課）`);
+          } else if (data && Array.isArray(data.cards)) {
+            if (!userCardsStore.cards) userCardsStore.cards = [];
+            const baseIds = new Set(((window.FLASHCARDS_BUNDLE && window.FLASHCARDS_BUNDLE.cards) || []).map(c => c.id));
+            let added = 0;
+            for (const c of data.cards) {
+              if (!c.id || !c.front || !c.tldr) continue;
+              if (baseIds.has(c.id)) continue;
+              const idx = userCardsStore.cards.findIndex(x => x.id === c.id);
+              const normalized = { ...c, origin: "user" };
+              if (idx >= 0) userCardsStore.cards[idx] = normalized;
+              else { userCardsStore.cards.push(normalized); added++; }
+            }
+            saveJsonStorage(USER_CARDS_KEY, userCardsStore);
+            composeRuntimeData();
+            rebuildDeck();
+            closeModal("syncModal");
+            showToast(`✅ 已匯入自訂卡片（新增 ${added} 張）`);
+          } else {
+            showToast("無法辨識的 JSON 檔案（請選擇 progress.json 或 flashcards_custom.json）");
+          }
+        } catch (err) {
+          showToast("解析失敗：JSON 格式錯誤");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Custom Card Editor Modal
+    function openCardEditor(existingCard = null) {
+      const sel = document.getElementById("edLesson");
+      const opts = ALL_LESSONS.map(l => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.short)} · ${escapeHtml(l.title)} (${escapeHtml(l.status)})</option>`);
+      opts.push(`<option value="__CUSTOM__">＋ 自訂新課題代碼...</option>`);
+      sel.innerHTML = opts.join("");
+
+      const customWrap = document.getElementById("edCustomLessonWrap");
+      customWrap.classList.add("hidden");
+      document.getElementById("edCustomLesson").value = "";
+
+      if (existingCard) {
+        document.getElementById("editorModalTitle").textContent = `✏️ 編輯自訂卡（${existingCard.id}）`;
+        document.getElementById("edCardId").value = existingCard.id;
+        sel.value = existingCard.lesson;
+        document.getElementById("edType").value = existingCard.type;
+        document.getElementById("edFront").value = existingCard.front;
+        document.getElementById("edHint").value = existingCard.hint || "";
+        document.getElementById("edTldr").value = existingCard.tldr || "";
+        document.getElementById("edBody").value = existingCard.bodyRaw || stripHtml(existingCard.body);
+        document.getElementById("edFollowup").value = existingCard.followup || "";
+        document.getElementById("edTags").value = (existingCard.tags || []).join(", ");
+      } else {
+        document.getElementById("editorModalTitle").textContent = "＋ 新增自訂學習卡";
+        document.getElementById("edCardId").value = "";
+        if (state.lesson !== "all" && ALL_LESSONS.some(l => l.id === state.lesson)) sel.value = state.lesson;
+        else if (LESSONS.length) sel.value = LESSONS[LESSONS.length - 1].id;
+        document.getElementById("edType").value = "core";
+        document.getElementById("edFront").value = "";
+        document.getElementById("edHint").value = "";
+        document.getElementById("edTldr").value = "";
+        document.getElementById("edBody").value = "";
+        document.getElementById("edFollowup").value = "";
+        document.getElementById("edTags").value = "";
+      }
+      document.getElementById("cardEditorModal").classList.add("open");
+    }
+
+    function deleteUserCard(cardId) {
+      if (!confirm(`確定要刪除自訂卡片 ${cardId} 嗎？`)) return;
+      userCardsStore.cards = (userCardsStore.cards || []).filter(c => c.id !== cardId);
+      saveJsonStorage(USER_CARDS_KEY, userCardsStore);
+      composeRuntimeData();
+      rebuildDeck();
+      showToast(`已刪除 ${cardId}`);
+    }
+
+    // Stats Modal
+    function openStatsModal() {
+      const body = document.getElementById("statsModalBody");
+      const rows = LESSONS.map(l => {
+        const list = CARDS.filter(c => c.lesson === l.id);
+        const m = list.filter(c => getStatus(c.id) === "mastered").length;
+        const h = list.filter(c => getStatus(c.id) === "hard").length;
+        const a = list.filter(c => getStatus(c.id) === "again").length;
+        const pct = list.length ? Math.round((m / list.length) * 100) : 0;
+        return `
+          <div class="lesson-stat-row">
+            <div class="lesson-stat-top">
+              <div><strong>${escapeHtml(l.short)} ${escapeHtml(l.title)}</strong> <span class="badge badge-lesson" style="margin-left:4px;">${escapeHtml(l.status)}</span></div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="lesson-stat-nums">熟練 ${m}/${list.length} (${pct}%) · 模糊 ${h} · 加強 ${a}</span>
+                <button class="btn" style="padding:3px 9px;font-size:12px;" data-study-lesson="${escapeHtml(l.id)}">練習此課</button>
+              </div>
+            </div>
+            <div class="progress-bar">
+              <div class="pb-seg pb-mastered" style="width:${(m / (list.length || 1)) * 100}%"></div>
+              <div class="pb-seg pb-hard" style="width:${(h / (list.length || 1)) * 100}%"></div>
+              <div class="pb-seg pb-again" style="width:${(a / (list.length || 1)) * 100}%"></div>
+            </div>
+          </div>`;
+      }).join("");
+
+      const typeRows = Object.entries(TYPE_META).map(([key, meta]) => {
+        const list = CARDS.filter(c => c.type === key);
+        const m = list.filter(c => getStatus(c.id) === "mastered").length;
+        return `<span class="badge badge-${meta.cls}">${meta.icon} ${meta.label}：${m} / ${list.length}</span>`;
+      }).join(" ");
+
+      body.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;">${typeRows}</div>${rows}`;
+      body.querySelectorAll("[data-study-lesson]").forEach(btn => {
+        btn.onclick = () => {
+          state.lesson = btn.dataset.studyLesson;
+          state.type = "all";
+          state.status = "todo";
+          document.getElementById("statusFilter").value = "todo";
+          closeModal("statsModal");
+          setMode("study");
+          rebuildDeck();
+          if (state.deck.length === 0) {
+            state.status = "all";
+            document.getElementById("statusFilter").value = "all";
+            rebuildDeck();
+          }
+        };
+      });
+      document.getElementById("statsModal").classList.add("open");
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function setMode(mode) {
+      state.mode = mode;
+      document.getElementById("modeStudy").classList.toggle("active", mode === "study");
+      document.getElementById("modeStudy").setAttribute("aria-selected", mode === "study");
+      document.getElementById("modeList").classList.toggle("active", mode === "list");
+      document.getElementById("modeList").setAttribute("aria-selected", mode === "list");
+      renderAll();
+    }
+
+    function downloadBlob(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportBundleJs() {
+      const bundle = {
+        version: 2,
+        generatedAt: nowTimestamp(),
+        progressLatestEntry: DATA_META.progressLatestEntry,
+        coveredEntryIds: COVERED_ENTRY_IDS,
+        lessons: LESSONS,
+        allLessons: ALL_LESSONS,
+        cards: CARDS,
+        stats: {
+          total: CARDS.length,
+          curated: DATA_META.curatedCount + DATA_META.userCardCount,
+          auto: DATA_META.autoCount,
+          lessons: LESSONS.length
+        }
+      };
+      const js = "// Exported from flashcards.html\nwindow.FLASHCARDS_BUNDLE = " +
+        JSON.stringify(bundle, null, 2).replace(/<\//g, "<\\/") + ";\n";
+      downloadBlob("flashcards_data.js", js, "application/javascript;charset=utf-8");
+      showToast("已下載最新 flashcards_data.js（覆蓋原檔即可永久生效）");
+    }
+
+    function exportCustomJson() {
+      const customCards = CARDS.filter(c => c.origin !== "auto").map(c => {
+        const copy = { ...c };
+        delete copy.bodyRaw;
+        return copy;
+      });
+      const payload = {
+        version: 1,
+        description: "精選學習卡與自訂卡片庫。",
+        covered_entry_ids: COVERED_ENTRY_IDS,
+        cards: customCards
+      };
+      downloadBlob("flashcards_custom.json", JSON.stringify(payload, null, 2), "application/json;charset=utf-8");
+      showToast(`已匯出 ${customCards.length} 張卡片為 flashcards_custom.json`);
+    }
+
+    function exportProgressJson() {
+      const payload = { version: 1, exportedAt: new Date().toISOString(), ...store };
+      downloadBlob(`stm32-flashcards-progress-${todayKey()}.json`, JSON.stringify(payload, null, 2), "application/json");
+      showToast("已匯出熟練度進度 JSON");
+    }
+
+    function exportAnkiTsv() {
+      if (state.deck.length === 0) {
+        showToast("目前沒有符合篩選的卡片可匯出");
+        return;
+      }
+      const cleanCell = s => String(s).replace(/\t/g, "  ").replace(/\r?\n/g, "<br>");
+      const lines = state.deck.map(c => {
+        const frontHtml = cleanCell(formatInlineMarkdown(c.front));
+        const backHtml = cleanCell(
+          `<b>【核心結論】</b>${formatInlineMarkdown(c.tldr)}<hr>${c.body}${c.followup ? `<hr><i>${formatInlineMarkdown(c.followup)}</i>` : ""}`
+        );
+        const tags = [c.lesson, c.type, ...(c.tags || []).map(t => t.replace(/\s+/g, "_"))].join(" ");
+        return `${frontHtml}\t${backHtml}\t${tags}`;
+      });
+      downloadBlob(`stm32-sprint-anki-${todayKey()}.tsv`, "\uFEFF" + lines.join("\n"), "text/tab-separated-values;charset=utf-8");
+      showToast(`已匯出 ${state.deck.length} 張卡片為 Anki TSV`);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.classList.toggle("dark", theme === "dark");
+      document.getElementById("btnTheme").textContent = theme === "dark" ? "☀️ 淺色" : "🌙 深色";
+    }
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* ignore */ }
+      if (saved === "dark" || saved === "light") applyTheme(saved);
+      else applyTheme((window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light");
+    }
+
+    // Event Wiring
+    document.getElementById("lessonPills").addEventListener("click", e => {
+      const btn = e.target.closest("[data-lesson]");
+      if (!btn) return;
+      state.lesson = btn.dataset.lesson;
+      rebuildDeck();
+    });
+
+    document.getElementById("typePills").addEventListener("click", e => {
+      const btn = e.target.closest("[data-type]");
+      if (!btn) return;
+      state.type = btn.dataset.type;
+      rebuildDeck();
+    });
+
+    document.getElementById("statusFilter").addEventListener("change", e => {
+      state.status = e.target.value;
+      rebuildDeck();
+    });
+
+    const searchInput = document.getElementById("searchInput");
+    const searchClear = document.getElementById("searchClear");
+    searchInput.addEventListener("input", () => {
+      state.query = searchInput.value.trim();
+      searchClear.classList.toggle("visible", state.query.length > 0);
+      rebuildDeck();
+    });
+    searchClear.addEventListener("click", () => {
+      searchInput.value = "";
+      state.query = "";
+      searchClear.classList.remove("visible");
+      rebuildDeck();
+      searchInput.focus();
+    });
+
+    document.getElementById("btnShuffle").addEventListener("click", () => {
+      state.shuffled = !state.shuffled;
+      rebuildDeck();
+      showToast(state.shuffled ? "已隨機洗牌" : "已恢復課題順序");
+    });
+
+    document.getElementById("modeStudy").addEventListener("click", () => setMode("study"));
+    document.getElementById("modeList").addEventListener("click", () => setMode("list"));
+    document.getElementById("btnPrev").addEventListener("click", goPrev);
+    document.getElementById("btnNext").addEventListener("click", goNext);
+    document.getElementById("chkAutoNext").addEventListener("change", e => { state.autoNext = e.target.checked; });
+
+    document.getElementById("listView").addEventListener("click", e => {
+      const toggleBtn = e.target.closest("[data-toggle]");
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.toggle;
+        if (state.expandedListIds.has(id)) state.expandedListIds.delete(id);
+        else state.expandedListIds.add(id);
+        const item = toggleBtn.closest(".list-item");
+        item.classList.toggle("open");
+        toggleBtn.setAttribute("aria-expanded", item.classList.contains("open"));
+        return;
+      }
+      const rateBtn = e.target.closest("[data-list-rate]");
+      if (rateBtn) {
+        const [id, st] = rateBtn.dataset.listRate.split(":");
+        setCardStatus(id, st);
+        renderAll();
+        showToast(`${id} 已標記為「${STATUS_META[st].label}」`);
+        return;
+      }
+      const editBtn = e.target.closest("[data-edit-user]");
+      if (editBtn) {
+        const target = CARDS.find(c => c.id === editBtn.dataset.editUser);
+        if (target) openCardEditor(target);
+        return;
+      }
+      const delBtn = e.target.closest("[data-del-user]");
+      if (delBtn) { deleteUserCard(delBtn.dataset.delUser); return; }
+      const jumpBtn = e.target.closest("[data-jump-study]");
+      if (jumpBtn) {
+        state.index = Number(jumpBtn.dataset.jumpStudy);
+        state.flipped = false;
+        state.hintOpen = false;
+        state.sessionDone = false;
+        setMode("study");
+      }
+    });
+
+    document.getElementById("btnSync").addEventListener("click", openSyncModal);
+    document.getElementById("btnAddCard").addEventListener("click", () => openCardEditor(null));
+    document.getElementById("btnStats").addEventListener("click", openStatsModal);
+    document.getElementById("btnPort").addEventListener("click", () => document.getElementById("portModal").classList.add("open"));
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      const next = document.documentElement.classList.contains("dark") ? "light" : "dark";
+      try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
+      applyTheme(next);
+    });
+
+    document.querySelectorAll("[data-close]").forEach(btn => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+    document.querySelectorAll(".modal-backdrop").forEach(bd => {
+      bd.addEventListener("click", e => { if (e.target === bd) bd.classList.remove("open"); });
+    });
+
+    // Sync dropzone & file picker
+    const syncDropzone = document.getElementById("syncDropzone");
+    const syncFileInput = document.getElementById("syncFileInput");
+    syncDropzone.addEventListener("click", () => syncFileInput.click());
+    syncDropzone.addEventListener("dragover", e => { e.preventDefault(); syncDropzone.classList.add("dragover"); });
+    syncDropzone.addEventListener("dragleave", () => syncDropzone.classList.remove("dragover"));
+    syncDropzone.addEventListener("drop", e => {
+      e.preventDefault();
+      syncDropzone.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files[0]) handleSyncFile(e.dataTransfer.files[0]);
+    });
+    syncFileInput.addEventListener("change", e => {
+      if (e.target.files && e.target.files[0]) handleSyncFile(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    // Whole-page drag & drop support for progress.json / flashcards_custom.json
+    let dragCounter = 0;
+    const pageDropOverlay = document.getElementById("pageDropOverlay");
+    window.addEventListener("dragenter", e => {
+      if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) {
+        dragCounter++;
+        pageDropOverlay.classList.add("active");
+      }
+    });
+    window.addEventListener("dragover", e => { e.preventDefault(); });
+    window.addEventListener("dragleave", () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) pageDropOverlay.classList.remove("active");
+    });
+    window.addEventListener("drop", e => {
+      e.preventDefault();
+      dragCounter = 0;
+      pageDropOverlay.classList.remove("active");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleSyncFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    document.getElementById("btnDownloadBundleJs").addEventListener("click", exportBundleJs);
+    document.getElementById("btnDownloadCustomJson").addEventListener("click", exportCustomJson);
+    document.getElementById("btnClearLiveSync").addEventListener("click", () => {
+      liveSync = null;
+      saveJsonStorage(LIVE_SYNC_KEY, null);
+      composeRuntimeData();
+      rebuildDeck();
+      closeModal("syncModal");
+      showToast("已回到 flashcards_data.js 資料");
+    });
+
+    // Custom Card Editor Submit
+    document.getElementById("edLesson").addEventListener("change", e => {
+      document.getElementById("edCustomLessonWrap").classList.toggle("hidden", e.target.value !== "__CUSTOM__");
+    });
+    document.getElementById("cardEditorForm").addEventListener("submit", e => {
+      e.preventDefault();
+      let lessonId = document.getElementById("edLesson").value;
+      if (lessonId === "__CUSTOM__") {
+        const raw = document.getElementById("edCustomLesson").value.trim();
+        if (!raw) { showToast("請輸入自訂課題代碼"); return; }
+        const [cid, ctitle] = raw.split("|").map(s => s.trim());
+        lessonId = cid;
+        if (!userCardsStore.lessons) userCardsStore.lessons = [];
+        if (!userCardsStore.lessons.some(l => l.id === lessonId)) {
+          userCardsStore.lessons.push({
+            id: lessonId,
+            short: lessonId.replace(/^SPRINT-/, ""),
+            title: ctitle || lessonId,
+            stage: "自訂",
+            topic: "",
+            status: "進行中",
+            order: 900
+          });
+        }
+      }
+
+      const existingId = document.getElementById("edCardId").value.trim();
+      const cardId = existingId || `USER-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+      const bodyRaw = document.getElementById("edBody").value.trim();
+      const tags = document.getElementById("edTags").value
+        .split(/[,，]/).map(s => s.trim()).filter(Boolean);
+
+      const cardObj = {
+        id: cardId,
+        lesson: lessonId,
+        type: document.getElementById("edType").value,
+        tags: tags.length ? tags : ["自訂"],
+        front: document.getElementById("edFront").value.trim(),
+        hint: document.getElementById("edHint").value.trim() || "先回想核心觀念再翻面確認。",
+        tldr: document.getElementById("edTldr").value.trim(),
+        body: markdownToHtml(bodyRaw),
+        bodyRaw,
+        followup: document.getElementById("edFollowup").value.trim(),
+        source: `notes/${lessonId}.md`,
+        origin: "user",
+        updatedAt: nowTimestamp()
+      };
+
+      if (!userCardsStore.cards) userCardsStore.cards = [];
+      const idx = userCardsStore.cards.findIndex(c => c.id === cardId);
+      if (idx >= 0) userCardsStore.cards[idx] = cardObj;
+      else userCardsStore.cards.push(cardObj);
+
+      saveJsonStorage(USER_CARDS_KEY, userCardsStore);
+      composeRuntimeData();
+      state.lesson = lessonId;
+      rebuildDeck(cardId);
+      closeModal("cardEditorModal");
+      showToast(existingId ? `已更新自訂卡 ${cardId}` : `已新增自訂卡 ${cardId}`);
+    });
+
+    // Backup / Export
+    document.getElementById("btnExportJson").addEventListener("click", exportProgressJson);
+    document.getElementById("btnExportAnki").addEventListener("click", exportAnkiTsv);
+    document.getElementById("btnImportJson").addEventListener("click", () => document.getElementById("importFileInput").click());
+    document.getElementById("importFileInput").addEventListener("change", e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || typeof data.cards !== "object") throw new Error("格式不符");
+          store = { cards: data.cards || {}, daily: data.daily || {} };
+          saveJsonStorage(STORAGE_KEY, store);
+          closeModal("portModal");
+          rebuildDeck();
+          showToast("已成功匯入熟練度進度");
+        } catch (err) {
+          showToast("匯入失敗：JSON 格式錯誤");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("btnResetProgress").addEventListener("click", () => {
+      if (!confirm(`確定要重設全部 ${CARDS.length} 張學習卡的熟練度與複習統計嗎？此操作無法復原。`)) return;
+      store = { cards: {}, daily: {} };
+      saveJsonStorage(STORAGE_KEY, store);
+      closeModal("portModal");
+      rebuildDeck();
+      showToast("已重設全部熟練度");
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener("keydown", e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || "";
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
+        if (typing) e.target.blur();
+        return;
+      }
+      if (typing) return;
+      if (document.querySelector(".modal-backdrop.open")) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        searchInput.focus();
+        searchInput.select();
+        return;
+      }
+      if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        document.getElementById("btnShuffle").click();
+        return;
+      }
+
+      if (state.mode !== "study") return;
+
+      if (e.code === "Space" && tag !== "A") {
+        e.preventDefault();
+        flipCard();
+      } else if (e.key === "Enter" && tag !== "BUTTON" && tag !== "A") {
+        e.preventDefault();
+        flipCard();
+      } else if (e.key === "ArrowLeft" || e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        goPrev();
+      } else if (e.key === "ArrowRight" || e.key === "j" || e.key === "J") {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === "h" || e.key === "H") {
+        e.preventDefault();
+        toggleHint();
+      } else if (state.flipped && !state.sessionDone) {
+        if (e.key === "1") { e.preventDefault(); rateCurrent("again"); }
+        else if (e.key === "2") { e.preventDefault(); rateCurrent("hard"); }
+        else if (e.key === "3") { e.preventDefault(); rateCurrent("mastered"); }
+      }
+    });
+
+    // Boot
+    initTheme();
+    composeRuntimeData();
+    rebuildDeck();
+  </script>
+</body>
+</html>

@@ -56,7 +56,7 @@ uint32_t BSP_EXTI0_TakeCount(void)
 	// 開啟臨界區進行讀值，避免讀值到賦值的過程中，次數出現非預期變化，並於讀完後關閉
 	__disable_irq();
 	count = s_exti0_count;
-	s_exti0_count = 0;
+	s_exti0_count = 0U;
 	__enable_irq();
 	return count;
 }
