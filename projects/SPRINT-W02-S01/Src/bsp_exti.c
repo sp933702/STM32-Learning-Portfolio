@@ -64,15 +64,20 @@ void BSP_EXTI0_Init(void)
 uint32_t BSP_EXTI0_TakeCount(void)
 {
 	uint32_t count;
-	// 開啟臨界區進行讀值，避免讀值到賦值的過程中，次數出現非預期變化，並於讀完後關閉
+	// 存放進來之前的中斷狀態
+	uint32_t primask;
+	// 讀出目前的 PRIMASK，存到 primask
+	// 記住關閉中斷前的阻擋狀態
+	primask = __get_PRIMASK();
+	// 關閉中斷
+	// 進入臨界區進行讀值，避免讀值到賦值的過程中，次數出現非預期變化，並於讀完後關閉
 	__disable_irq();
 	count = s_exti0_count;
-
-	//***************測試用****************************//
-	 for (volatile uint32_t i = 0U; i < 100000U; i++) { }   // 測試用：故意拉長空窗
-	//***********************************************//
-
 	s_exti0_count = 0U;
-	__enable_irq();
+	// 恢復關閉中斷前的阻擋狀態
+	// 把 PRIMASK 設回 primask
+	__set_PRIMASK(primask);
+	// 離開臨界區
+	//__enable_irq();
 	return count;
 }

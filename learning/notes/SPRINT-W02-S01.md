@@ -574,3 +574,111 @@ __STATIC_FORCEINLINE void __enable_irq(void)  { __ASM volatile ("cpsie i" : : : 
 - 臨界區裡發生邊緣：PR = 1、NVIC pending = 1，開中斷後立刻進 ISR → 延後不遺失；但發生兩次以上會合併成一次 → 遺失
 - 要短的理由：所有中斷一起延後（優先權無效）；同來源多次合併遺失（SysTick 少算）；周邊緩衝溢位（UART overrun）
 - 原則：只包住真正需要原子性的幾行，不在裡面呼叫慢函式或等待
+
+### [解法] 2026-12-16 22:39
+
+【解法】ISR 與主迴圈共享計數：用臨界區做「取出並歸零」
+**共享變數設成 static volatile、只開放存取函式；在臨界區裡把值複製到區域變數並歸零，開中斷後才 return 區域變數**
+
+```c
+static volatile uint32_t s_exti0_count = 0U;   // 只有本檔能碰：ISR 加、TakeCount 取
+
+void EXTI0_IRQHandler(void)
+{
+    EXTI->PR = EXTI_PR_PR0_Msk;
+    s_exti0_count++;
+}
+
+uint32_t BSP_EXTI0_TakeCount(void)
+{
+    uint32_t count;            // 自己的副本，ISR 碰不到
+    __disable_irq();
+    count = s_exti0_count;     // 讀出
+    s_exti0_count = 0U;        // 歸零（和讀出一起受保護）
+    __enable_irq();
+    return count;              // 中斷已開，但 count 不受影響
+}
+```
+
+| 設計 | 理由 |
+|---|---|
+| 變數 `static` | main 只能透過 TakeCount 存取，不會自己寫出有競爭的讀改寫（封裝） |
+| 變數 `volatile` | 每次都真的讀寫 RAM，不用暫存器副本 |
+| 複製到區域變數再 return | 區域變數在自己的堆疊上，ISR 改不到；可以先開中斷再回傳 |
+| 臨界區只包讀出＋歸零 | 越短越好，其他中斷才不會被延後 |
+
+- `CPSID i` 是組合語言，C 裡要寫 `__disable_irq();`；直接寫會被當成型態名稱而編譯錯誤
+- `return` 寫在 `__enable_irq()` 之前 → 函式提前結束，中斷永遠關著
+
+### [解法] 2026-12-16 22:39
+
+【解法】實驗：故意拉長空窗，比較有無臨界區的對帳結果
+**沒有臨界區時 ISR 的 ++ 落進「讀出～歸零」空窗被蓋掉，1636 次只拿到 1 次；加了臨界區對帳完全成立**
+
+- 方法：ISR 另外加一個永不歸零的 `s_exti0_total`；TakeCount 的讀出和歸零之間加約 15 ms 延遲；main 每圈 `s_taken_total += BSP_EXTI0_TakeCount();`
+- 對帳公式：`s_exti0_total = s_taken_total + s_exti0_count`
+
+| 版本 | total | taken | count | 遺失 |
+|---|---|---|---|---|
+| A：無臨界區 | 1636 | 1 | 0 | 1635 |
+| B：有臨界區 | 21 | 21 | 0 | 0 |
+
+- A：main 幾乎全程待在空窗裡，彈跳的 ++ 幾乎都被歸零蓋掉 → 競爭條件
+- B：ISR 只能在臨界區外執行 → 不遺失；但 15 ms 內的多次邊緣被 PR 合併成一次 → 次數變少（不是去彈跳）
+- B 的副作用：LED 幾乎不動。每圈關中斷 15 ms，SysTick 十幾次合併成一次 → tick 慢約 15 倍，500 ms 變成 7～8 秒
+- 結論：臨界區必要，但要短；長臨界區會讓所有中斷延後、同來源事件合併遺失、系統時間變慢
+- 平常競爭很難重現（空窗只有幾條指令），所以要靠設計避免，不能靠測試發現
+
+### [筆記] 2026-12-16 22:56
+
+【筆記】PRIMASK：一次管全部中斷的 1-bit 開關
+**PRIMASK 是 CPU 核心的特殊暫存器（沒有記憶體位址）；0 = 接受中斷（預設），1 = 擋住所有可設定優先權的例外**
+
+| 開關 | 範圍 | 位置 |
+|---|---|---|
+| `EXTI->IMR` bit 0 | 只管 EXTI line 0 | ST 周邊，有位址 |
+| `NVIC->ISER[0]` bit 6 | 只管 IRQ 6 | NVIC，有位址 |
+| PRIMASK | 全部（Reset、NMI、HardFault 除外） | CPU 核心，無位址，只能用專用指令 |
+
+- 比喻：櫃台「暫停服務」牌子；門鈴照響（PR、NVIC pending 照記），櫃員不起身，不管 VIP 等級
+- PRIMASK = 1 期間的中斷：延後不遺失；同來源多次合併成一次 → 多的遺失
+
+| 函式 | 作用 | 指令 | PRIMASK |
+|---|---|---|---|
+| `__disable_irq()` | 一律關 | `cpsid i` | → 1 |
+| `__enable_irq()` | 一律開 | `cpsie i` | → 0 |
+| `__get_PRIMASK()` | 讀目前狀態 | `mrs` | 不變 |
+| `__set_PRIMASK(x)` | 設回 x | `msr` | → x |
+
+- `__enable_irq()` 不管之前狀態一律打開 → 在別人的臨界區裡被呼叫會提前拆掉保護
+- 可巢狀的寫法：進來 `primask = __get_PRIMASK();` → `__disable_irq();` → 保護區 → `__set_PRIMASK(primask);`（恢復原狀，不是一律打開）
+- debugger：Registers 視窗的核心暫存器裡有 `primask`
+- 實測：一般呼叫 PRIMASK 0 → 1 → 0；外層 __disable_irq() 包住呼叫後仍為 1
+
+### [解法] 2026-12-16 23:14
+
+【解法】可巢狀的臨界區：先記 PRIMASK、再關中斷、最後還原
+**進來時用 __get_PRIMASK() 記住原狀態，__disable_irq() 確保關中斷，離開時 __set_PRIMASK() 恢復原狀，不用 __enable_irq()**
+
+```c
+uint32_t BSP_EXTI0_TakeCount(void)
+{
+    uint32_t count;
+    uint32_t primask = __get_PRIMASK();   // 先記：原本 0 或 1
+    __disable_irq();                      // 再關：不管原本怎樣都變 1
+    count = s_exti0_count;
+    s_exti0_count = 0U;
+    __set_PRIMASK(primask);               // 恢復原狀
+    return count;
+}
+```
+
+| 呼叫時狀態 | 記到的 primask | 離開時 |
+|---|---|---|
+| 一般（中斷開著） | 0 | 開 |
+| 外層已 `__disable_irq()` | 1 | 關（外層保護不被破壞） |
+
+- 為什麼不先 `__enable_irq()` 再 `__set_PRIMASK()`：外層原本關著時，中間會開出空檔讓 ISR 進來，外層保護被打破；`__set_PRIMASK()` 本身就會設成 0 或 1，不需要 enable
+- 為什麼先記再關：反過來會永遠記到 1 → 還原成 1 → 中斷再也打不開
+- 用詞：臨界區說「進入／離開」，中斷說「開／關」；不要說「開啟臨界區」（容易和開中斷混淆）
+- 驗證：Registers 視窗看 `primask`；外層包 `__disable_irq()` 呼叫後 primask 仍為 1
