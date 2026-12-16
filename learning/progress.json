@@ -2163,6 +2163,12 @@
           "end": "2026-12-08 02:32",
           "prev_status": "進行中",
           "prev_finished": null
+        },
+        {
+          "start": "2026-12-11 17:04",
+          "end": null,
+          "prev_status": "進行中",
+          "prev_finished": null
         }
       ],
       "entries": [

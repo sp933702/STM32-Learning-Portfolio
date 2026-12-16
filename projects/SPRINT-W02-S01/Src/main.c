@@ -79,6 +79,10 @@ int main(void)
 	// bool pressed = 0U;
 	uint32_t led_period = 500U;
 	uint32_t press_count = 0U;
+
+	//***************測試用****************************//
+	static volatile uint32_t s_taken_total = 0U;   // 測試用：main 拿走的總數
+	//***********************************************//
 	for(;;)
 	{
 		bool pressed = false;
@@ -115,5 +119,9 @@ int main(void)
 		}
 
 		background_counter ++;
+
+		//***************測試用****************************//
+		s_taken_total += BSP_EXTI0_TakeCount();
+		//***********************************************//
 	}
 }

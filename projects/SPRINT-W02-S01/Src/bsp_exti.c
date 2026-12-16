@@ -10,6 +10,17 @@
 // s_ 前墜代表宣告為 static
 static volatile uint32_t s_exti0_count = 0U;
 
+//***************測試用****************************//
+static volatile uint32_t s_exti0_total = 0U;   // 測試用：ISR 觸發總數，永不歸零
+
+void EXTI0_IRQHandler(void)
+{
+    EXTI->PR = EXTI_PR_PR0_Msk;
+    s_exti0_count++;
+    s_exti0_total++;      // 測試用
+}
+//***********************************************//
+
 void BSP_EXTI0_Init(void)
 {
 	// 賦能
@@ -42,13 +53,13 @@ void BSP_EXTI0_Init(void)
 	NVIC -> ISER[EXTI0_IRQn >> 5U] = 0x1UL << EXTI0_IRQn;
 }
 
-void EXTI0_IRQHandler(void)
-{
-	// 清除 line 0 的 PR
-	EXTI -> PR = EXTI_PR_PR0_Msk;
-	// 計數器紀錄變化次數
-	s_exti0_count ++;
-}
+//void EXTI0_IRQHandler(void)
+//{
+//	// 清除 line 0 的 PR
+//	EXTI -> PR = EXTI_PR_PR0_Msk;
+//	// 計數器紀錄變化次數
+//	s_exti0_count ++;
+//}
 
 uint32_t BSP_EXTI0_TakeCount(void)
 {
@@ -56,6 +67,11 @@ uint32_t BSP_EXTI0_TakeCount(void)
 	// 開啟臨界區進行讀值，避免讀值到賦值的過程中，次數出現非預期變化，並於讀完後關閉
 	__disable_irq();
 	count = s_exti0_count;
+
+	//***************測試用****************************//
+	 for (volatile uint32_t i = 0U; i < 100000U; i++) { }   // 測試用：故意拉長空窗
+	//***********************************************//
+
 	s_exti0_count = 0U;
 	__enable_irq();
 	return count;
