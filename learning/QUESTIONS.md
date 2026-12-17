@@ -102,7 +102,7 @@
 - 算向量表位址時直接加 IRQ 編號，沒有乘 4
 - 以為 volatile 只保證讀、不保證寫，所以解決不了競爭
 
-## 解法（38）
+## 解法（39）
 
 ### [SPRINT-W01-S01](notes/SPRINT-W01-S01.md) C 語言驗收
 
@@ -159,10 +159,13 @@
 - ISR 與主迴圈共享計數：用臨界區做「取出並歸零」
 - 實驗：故意拉長空窗，比較有無臨界區的對帳結果
 - 可巢狀的臨界區：先記 PRIMASK、再關中斷、最後還原
+- 用 EXTI 做按鍵去彈跳的分工設計
 
-## 待學清單（3 項還沒學）
+## 待學清單（5 項還沒學）
 
 - [ ] exception stack frame（進中斷時硬體自動存的 8 個暫存器）：學 HardFault 除錯時再學（SPRINT-W01-S05）
 - [ ] HardFault 完整分析（CFSR／HFSR 各 bit、從 stack frame 找出當機那一行、寫自己的 HardFault_Handler）（SPRINT-W01-S05）
 - [ ] stack overflow 的偵測方法（stack painting 填固定值檢查用量、把 stack 放到 RAM 底部讓溢位立刻 fault、Cu（SPRINT-W01-S05）
+- [ ] CubeIDE Live Expressions 開不起來：之後有空再查除錯設定（目前用 Expressions + Suspend 代替）（SPRINT-W02-S01）
+- [ ] 實作 EXTI 去彈跳（bsp_exti.c 加上記時間、遮 IMR、主迴圈確認與重開）：必學只要求能比較與說明設計，有空再實作並用 LA1010 驗證（SPRINT-W02-S01）
 

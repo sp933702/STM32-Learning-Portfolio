@@ -325,6 +325,14 @@ void UART_Task(void)                        // .text，Flash
 - 故意弄壞：無限遞迴造成 stack overflow
 - 把 Reset_Handler 裡的動作都當成硬體做的
 
+## 中斷與通訊
+
+### [SPRINT-W02-S01](notes/SPRINT-W02-S01.md) EXTI + NVIC（暫存器）
+
+其他提到面試的筆記（全文在這一課的筆記頁）：
+
+- 按鍵用 EXTI 還是輪詢：五個面向比較
+
 ## 還沒有面試卡的已完成課題
 
 到 App 對這些課題按「複習」，複習結束時 Claude 會把題目整理成面試卡。

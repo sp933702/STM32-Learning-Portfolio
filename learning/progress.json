@@ -2169,6 +2169,12 @@
           "end": "2026-12-17 00:46",
           "prev_status": "進行中",
           "prev_finished": null
+        },
+        {
+          "start": "2026-12-17 21:55",
+          "end": "2026-12-17 22:48",
+          "prev_status": "進行中",
+          "prev_finished": null
         }
       ],
       "entries": [
@@ -2411,6 +2417,49 @@
           "type": "解法",
           "text": "【解法】可巢狀的臨界區：先記 PRIMASK、再關中斷、最後還原\n**進來時用 __get_PRIMASK() 記住原狀態，__disable_irq() 確保關中斷，離開時 __set_PRIMASK() 恢復原狀，不用 __enable_irq()**\n\n```c\nuint32_t BSP_EXTI0_TakeCount(void)\n{\n    uint32_t count;\n    uint32_t primask = __get_PRIMASK();   // 先記：原本 0 或 1\n    __disable_irq();                      // 再關：不管原本怎樣都變 1\n    count = s_exti0_count;\n    s_exti0_count = 0U;\n    __set_PRIMASK(primask);               // 恢復原狀\n    return count;\n}\n```\n\n| 呼叫時狀態 | 記到的 primask | 離開時 |\n|---|---|---|\n| 一般（中斷開著） | 0 | 開 |\n| 外層已 `__disable_irq()` | 1 | 關（外層保護不被破壞） |\n\n- 為什麼不先 `__enable_irq()` 再 `__set_PRIMASK()`：外層原本關著時，中間會開出空檔讓 ISR 進來，外層保護被打破；`__set_PRIMASK()` 本身就會設成 0 或 1，不需要 enable\n- 為什麼先記再關：反過來會永遠記到 1 → 還原成 1 → 中斷再也打不開\n- 用詞：臨界區說「進入／離開」，中斷說「開／關」；不要說「開啟臨界區」（容易和開中斷混淆）\n- 驗證：Registers 視窗看 `primask`；外層包 `__disable_irq()` 呼叫後 primask 仍為 1",
           "resolved": null
+        },
+        {
+          "id": "baec316850",
+          "time": "2026-12-17 22:08",
+          "type": "待學",
+          "text": "【待學】CubeIDE Live Expressions 開不起來：之後有空再查除錯設定（目前用 Expressions + Suspend 代替）",
+          "resolved": false
+        },
+        {
+          "id": "fedd975b3a",
+          "time": "2026-12-17 22:09",
+          "type": "筆記",
+          "text": "【筆記】實測按鍵彈跳：按下約 8 ms、放開約 7 ms，兩段都有下降緣\n**一次按放共 67 個下降緣（按下 29、放開 38）；FTSR 是「有 1→0 就觸發」，放開的彈跳也會觸發 EXTI**\n\n- 量測：LA1010 接 PB0 與 GND，3.3V CMOS（Vth 1.65 V），20 MSa @ 10 MHz，2 秒，CH 下降緣觸發\n- 數邊緣：KingstVIS 右側「脈衝計數」選下降緣、範圍用標尺 A1–A2；脈寬：滑鼠停在脈衝上看「測量」\n\n| | 按下 | 放開 |\n|---|---|---|\n| 彈跳時間 | 7.78 ms | 7.12 ms |\n| 下降緣 | 29 | 38 |\n\n- 放開時接點分離又碰回 → 1→0→1→0 → 也是下降緣 → 只設 FTSR 也會在放開時計數\n- ISR 次數 ≤ 下降緣數：PR 設 1 到 ISR 清 PR 之間（< 1 µs）再來的下降緣會合併；清掉之後的不會遺失\n- 去彈跳 20 ms：實測約 8 ms 的 2.5 倍餘裕（型號、老化、溫度、力道會變）；常見 10～50 ms，太長會覺得按鍵遲鈍\n- 之前按 10 下每下 +1～177：是按下＋放開兩段彈跳的總和",
+          "resolved": null
+        },
+        {
+          "id": "1520e798bc",
+          "time": "2026-12-17 22:42",
+          "type": "筆記",
+          "text": "【筆記】按鍵用 EXTI 還是輪詢：五個面向比較\n**輪詢簡單、去彈跳容易；EXTI 能把睡眠的 CPU 叫醒、沒按時零負擔；實務上常用 EXTI 喚醒、醒來後去彈跳**\n\n| 面向 | 較好 | 理由 |\n|---|---|---|\n| 去彈跳 | 輪詢 | 隔一段時間才讀，中間的彈跳自然被忽略；EXTI 每個彈跳邊緣都進 ISR（實測一次按放 67 個下降緣） |\n| CPU 負擔 | EXTI（有條件） | 沒按時零負擔；但按的瞬間彈跳會連續觸發幾十次 ISR；輪詢每 1 ms 讀一次其實也很輕 |\n| 反應時間 | EXTI（有條件） | 邊緣到 ISR 是微秒級；但要去彈跳時兩者都要等 20 ms，差距幾乎消失 |\n| 睡眠喚醒 | **EXTI** | CPU 睡著時不執行程式，輪詢不可能發現按鍵；EXTI 是硬體偵測，可以叫醒 CPU → 電池產品用 EXTI 的主因 |\n| 程式複雜度 | 輪詢 | EXTI 還要顧優先權、共享變數、臨界區、PR 清除 |\n\n- 面試回答：「沒有低功耗需求就用輪詢加狀態機，簡單可靠；要睡眠省電就用 EXTI 喚醒，醒來後再用時間確認去彈跳」",
+          "resolved": null
+        },
+        {
+          "id": "1d64aae2e4",
+          "time": "2026-12-17 22:45",
+          "type": "解法",
+          "text": "【解法】用 EXTI 做按鍵去彈跳的分工設計\n**ISR 只記時間、設旗標、遮住自己的 line；主迴圈用 SysTick 判斷 20 ms、讀腳位確認、清 pending 後重新開 IMR**\n\n| 工作 | 誰 | 怎麼做 |\n|---|---|---|\n| 發現可能按下 | 硬體＋ISR | 下降緣觸發 EXTI0 |\n| 記時間 | ISR | `s_press_tick = BSP_SysTick_GetTick();`，旗標設「待確認」 |\n| 彈跳期間不進中斷 | ISR | 先 `EXTI->IMR &= ~EXTI_IMR_MR0_Msk;` 遮住，再清 PR（PR 此時非必要但保留：通則、成本低、除錯單純） |\n| 判斷 20 ms | 主迴圈 | 待確認且 `now - s_press_tick >= 20` |\n| 確認 | 主迴圈 | 讀 PB0：仍為 0 → 有效按壓；已為 1 → 雜訊或放開彈跳，丟棄 |\n| 重新接收 | 主迴圈 | 清 EXTI_PR → 清 NVIC pending → 開 IMR → 清旗標 |\n\n- 為什麼 ISR 不能等 20 ms：EXTI0（搶佔 2）在跑時 SysTick（搶佔 3）進不來 → tick 不動 → 永遠等不到 → 卡死；就算不卡死，main 和同級以下中斷也全停 20 ms\n- 為什麼不用 PRIMASK 擋彈跳：全部中斷都被關，SysTick 也停 → 主迴圈等不到 20 ms；只遮自己的 line（IMR）或 IRQ（ICER）\n- 為什麼重開前要清 pending：遮住期間的彈跳可能留下 pending，直接開 IMR 會馬上觸發一次假的按壓（同初始化「清 PR → 開 IMR」）\n- 附帶好處：放開的彈跳也會觸發，但 20 ms 後讀到 1 → 被確認步驟濾掉",
+          "resolved": null,
+          "edited": "2026-12-17 22:47"
+        },
+        {
+          "id": "7056ca5168",
+          "time": "2026-12-17 22:45",
+          "type": "待學",
+          "text": "【待學】實作 EXTI 去彈跳（bsp_exti.c 加上記時間、遮 IMR、主迴圈確認與重開）：必學只要求能比較與說明設計，有空再實作並用 LA1010 驗證",
+          "resolved": false
+        },
+        {
+          "id": "01b7fab6ce",
+          "time": "2026-12-17 22:48",
+          "type": "筆記",
+          "text": "【筆記】去彈跳 ISR 裡為什麼還要清 PR：IMR 遮住後 EXTI 就不舉手\n**EXTI 舉手的條件是 PR = 1 且 IMR = 1；IMR 遮住後不清 PR 也不會無限重入，但仍建議清，且要先遮 IMR 再清 PR**\n\n| 情況 | PR | IMR | 舉手 | 結果 |\n|---|---|---|---|---|\n| 故意不清 PR 實驗 | 1 | 1 | 是 | 無限重入 |\n| 去彈跳：遮 IMR、不清 PR | 1 | 0 | 否 | 不重入 |\n\n- 功能上非必要：IMR = 0 就不舉手，且主迴圈重開 IMR 前一定會清 PR\n- 仍建議保留：「ISR 先清自己的旗標」是通則，改設計時不會掉進無限重入；只要一條指令；除錯時 PR = 1 就代表遮住後又有新邊緣\n- 順序：先遮 IMR 再清 PR。反過來的話，兩行之間來的彈跳會讓 NVIC 再記一次 pending → 返回後多進一次 ISR，記下的時間被改掉\n- 原則同初始化：先關掉會造成問題的路，再清理殘留",
+          "resolved": null
         }
       ],
       "stage": "中斷與通訊",
@@ -2437,22 +2486,22 @@
         {
           "id": "m4",
           "text": "向量表和 handler 名稱的對應",
-          "done": null
+          "done": "2026-12-17"
         },
         {
           "id": "m5",
           "text": "ISR 該做與不該做的事",
-          "done": null
+          "done": "2026-12-17"
         },
         {
           "id": "m6",
           "text": "ISR 與主迴圈共享變數：volatile、臨界區（暫時關中斷）、非原子操作造成的競爭",
-          "done": null
+          "done": "2026-12-17"
         },
         {
           "id": "m7",
           "text": "中斷延遲與巢狀中斷的概念",
-          "done": null
+          "done": "2026-12-17"
         },
         {
           "id": "m8",
